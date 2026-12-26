@@ -116,3 +116,6 @@ A patrontartó visszamegy a helyére. => The cartridge holder is moving back.
 A nyomtató most nem engedi a patroncserét. Lehet, hogy még dolgozik. => The printer does not allow a cartridge exchange now. It may still be busy.
 A patrontartó nem jelezte, hogy a helyén van. Ne erőltesd kézzel! => The cartridge holder did not report that it is in position. Do not force it by hand!
 A nyomtató még tölti a tintát. Ne húzd ki, amíg el nem hallgat. => The printer is still filling the ink. Do not unplug it until it is quiet.
+
+# Installer started from the ZIP file
+Előbb csomagold ki a teljes ZIP fájlt egy mappába, és onnan indítsd. => First extract the whole ZIP file to a folder, and start this from there.

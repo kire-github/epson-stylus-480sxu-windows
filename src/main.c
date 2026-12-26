@@ -10,6 +10,7 @@
  */
 #include <windows.h>
 
+#include <shellapi.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -56,11 +57,21 @@ static void run_service(const char *program_folder, int argument_count, char **a
     service_run(program_folder, &settings);
 }
 
+/* A double click on this program gives no arguments; the user expects to see something. */
+static int open_window(const char *program_folder)
+{
+    return (INT_PTR)ShellExecuteA(NULL, "open", "epson480w.exe", NULL, program_folder, SW_SHOWNORMAL) > 32 ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     char program_folder[MAX_PATH];
 
     get_program_folder(program_folder, sizeof(program_folder));
+
+    if (argc == 1) {
+        return open_window(program_folder);
+    }
 
     if (argc >= 4 && !strcmp(argv[1], "convert")) {
         return run_convert(program_folder, argc - 2, argv + 2);
