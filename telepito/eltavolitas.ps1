@@ -12,6 +12,7 @@ $ProgramFolder = "$env:ProgramFiles\Epson480"
 $DataFolder = "$env:ProgramData\Epson480"
 $UnfinishedPage = "$env:SystemRoot\ServiceProfiles\LocalService\AppData\Local\Temp\epson480.*"
 $ShortcutPath = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Epson 480 *.lnk"
+$DescriptionPath = "$env:SystemRoot\System32\spool\drivers\*\3\epson480.*"
 $TaskName = 'Epson480'
 $PortName = 'EPSON480'
 $MaxPortAttempts = 10
@@ -21,6 +22,7 @@ if (Get-Printer -Name $PrinterName -ErrorAction SilentlyContinue) {
     Get-PrintJob -PrinterName $PrinterName | Remove-PrintJob
     Remove-Printer -Name $PrinterName
     Restart-Service -Name Spooler -Force
+    Remove-PrinterDriver -Name $PrinterName -ErrorAction SilentlyContinue
 }
 
 # Windows releases the port only a few seconds after the printer is gone.
@@ -47,7 +49,7 @@ Stop-Process -Name epson480w -Force
 # The files stay locked for a moment.
 Start-Sleep -Seconds 1
 
-foreach ($path in $ShortcutPath, $ProgramFolder, $DataFolder, $UnfinishedPage) {
+foreach ($path in $ShortcutPath, $ProgramFolder, $DataFolder, $UnfinishedPage, $DescriptionPath) {
     if (Test-Path -Path $path) {
         Remove-Item -Path $path -Recurse -Force
     }

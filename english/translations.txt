@@ -121,3 +121,6 @@ A nyomtató még tölti a tintát. Ne húzd ki, amíg el nem hallgat. => The pri
 
 # Installer started from the ZIP file
 Előbb csomagold ki a teljes ZIP fájlt egy mappába, és onnan indítsd. => First extract the whole ZIP file to a folder, and start this from there.
+
+# Colour driver
+Egyes programok csak szürkében fognak nyomtatni => Some programs will print in grey only

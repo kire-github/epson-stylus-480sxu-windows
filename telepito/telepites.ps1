@@ -87,8 +87,87 @@ function Register-PrintService {
     Start-ScheduledTask -TaskName $TaskName -ErrorAction Stop
 }
 
-# Returns the first PostScript driver that this Windows brings along.
+# Combines the PostScript driver files of Windows with the description in epson480.ppd. Windows' own class
+# driver does not say that the printer has colour, and then Edge and other programs print everything in grey.
+function Add-ColorDriver {
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+public static class Epson480Driver
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct DriverInfo
+    {
+        public uint Version;
+        public string Name, Environment, DriverPath, DataFile, ConfigFile, HelpFile, OtherFiles, Monitor, DataType;
+    }
+
+    [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool AddPrinterDriverExW(string server, uint level, ref DriverInfo driver, uint flags);
+
+    [DllImport("winspool.drv", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool GetPrinterDriverDirectoryW(string server, string environment, uint level,
+                                                  System.Text.StringBuilder path, int size, out int needed);
+
+    public static string GetFolder()
+    {
+        var path = new System.Text.StringBuilder(260);
+        int needed;
+
+        if (!GetPrinterDriverDirectoryW(null, null, 1, path, 2 * path.Capacity, out needed))
+            throw new Win32Exception();
+
+        return path + "\\";
+    }
+
+    public static void Add(string name)
+    {
+        const uint CopyAllFiles = 4;
+        string folder = GetFolder();
+        var driver = new DriverInfo {
+            Version = 3, Name = name, DataType = "RAW",
+            DriverPath = folder + "PSCRIPT5.DLL", ConfigFile = folder + "PS5UI.DLL",
+            DataFile = folder + "epson480.ppd", HelpFile = folder + "PSCRIPT.HLP",
+            OtherFiles = folder + "PSCRIPT.NTF\0" + folder + "PSCRPTFE.NTF\0\0"
+        };
+
+        if (!AddPrinterDriverExW(null, 3, ref driver, CopyAllFiles))
+            throw new Win32Exception();
+    }
+}
+'@
+
+    $architecture = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
+    $driverStore = "$env:SystemRoot\System32\DriverStore\FileRepository\ntprint.inf_${architecture}_*"
+    $source = (Get-ChildItem -Path $driverStore -Recurse -Filter PSCRIPT5.DLL | Select-Object -First 1).DirectoryName
+
+    $folder = [Epson480Driver]::GetFolder()
+    $files = 'PSCRIPT5.DLL', 'PS5UI.DLL', 'PSCRIPT.HLP', 'PSCRIPT.NTF', 'PSCRPTFE.NTF'
+
+    foreach ($file in $files) {
+        Copy-Item -Path "$source\$file" -Destination $folder -Force
+    }
+
+    Copy-Item -Path "$PSScriptRoot\epson480.ppd" -Destination $folder -Force
+    [Epson480Driver]::Add($PrinterName)
+
+    # Windows now has copies of its own.
+    foreach ($file in $files + 'epson480.ppd') {
+        Remove-Item -Path "$folder$file" -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Returns the name of the best PostScript driver that this Windows accepts.
 function Add-PostScriptDriver {
+    try {
+        Add-ColorDriver
+        return $PrinterName
+    } catch {
+        Write-Warning "Egyes programok csak szürkében fognak nyomtatni ($_)."
+    }
+
     foreach ($driverName in 'Microsoft PS Class Driver', 'MS Publisher Color Printer') {
         Add-PrinterDriver -Name $driverName -ErrorAction SilentlyContinue
         if (Get-PrinterDriver -Name $driverName -ErrorAction SilentlyContinue) {

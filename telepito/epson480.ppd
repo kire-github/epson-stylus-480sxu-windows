@@ -1,0 +1,42 @@
+*PPD-Adobe: "4.3"
+*FormatVersion: "4.3"
+*FileVersion: "1.0"
+*LanguageEncoding: ISOLatin1
+*LanguageVersion: English
+*Manufacturer: "Epson"
+*ModelName: "Epson Stylus COLOR 480SXU"
+*NickName: "Epson Stylus COLOR 480SXU"
+*ShortNickName: "Epson Stylus COLOR 480SXU"
+*PCFileName: "EPSON480.PPD"
+*Product: "(Epson Stylus COLOR 480SXU)"
+*PSVersion: "(3010.000) 0"
+*LanguageLevel: "3"
+*ColorDevice: True
+*DefaultColorSpace: RGB
+*FileSystem: False
+*TTRasterizer: Type42
+*LandscapeOrientation: Plus90
+*FreeVM: "8000000"
+
+*OpenUI *PageSize: PickOne
+*OrderDependency: 10 AnySetup *PageSize
+*DefaultPageSize: A4
+*PageSize A4: "<</PageSize [595 842]>> setpagedevice"
+*PageSize Letter: "<</PageSize [612 792]>> setpagedevice"
+*CloseUI: *PageSize
+*OpenUI *PageRegion: PickOne
+*OrderDependency: 10 AnySetup *PageRegion
+*DefaultPageRegion: A4
+*PageRegion A4: "<</PageSize [595 842]>> setpagedevice"
+*PageRegion Letter: "<</PageSize [612 792]>> setpagedevice"
+*CloseUI: *PageRegion
+*DefaultImageableArea: A4
+*ImageableArea A4: "36 36 559 806"
+*ImageableArea Letter: "36 36 576 756"
+*DefaultPaperDimension: A4
+*PaperDimension A4: "595 842"
+*PaperDimension Letter: "612 792"
+
+*DefaultResolution: 720dpi
+*DefaultFont: Courier
+*Font Courier: Standard "(002.004S)" Standard ROM
