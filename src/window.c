@@ -69,6 +69,8 @@ static struct {
     HBRUSH problem_brush;
     HANDLE work;
     cartridge_t cartridge;
+    bool swaps_other_next;
+    bool has_swapped;
     printer_status_t status;
     printer_status_t fresh_status;
 } app;
@@ -82,6 +84,7 @@ static const wchar_t *const PROBLEMS[] = {
     [OUTCOME_REFUSED] = L"A nyomtató most nem engedi a patroncserét. Lehet, hogy még dolgozik.",
     [OUTCOME_HOLDER_STUCK] = L"A patrontartó nem jelezte, hogy a helyén van. Ne erőltesd kézzel!",
     [OUTCOME_STILL_FILLING] = L"A nyomtató még tölti a tintát. Ne húzd ki, amíg el nem hallgat.",
+    [OUTCOME_NOT_FILLED] = L"A nyomtató nem fogadta el a patront. Új, és le van nyomva a rögzítője? Próbáld újra.",
 };
 
 static void set_text(int id, const wchar_t *text)
@@ -236,7 +239,9 @@ static void enable_buttons(void)
     bool usable = !app.task && app.link == LINK_FREE;
 
     for (int id = ID_NOZZLE_CHECK; id <= ID_REFRESH; id++) {
-        EnableWindow(GetDlgItem(app.window, id), usable);
+        bool needs_ink = id == ID_NOZZLE_CHECK || id == ID_CLEAN;
+
+        EnableWindow(GetDlgItem(app.window, id), usable && !(needs_ink && status_is_ink_out(&app.status)));
     }
 
     if (usable && app.last_button) {
@@ -392,6 +397,24 @@ static const task_t FILL_INK = {
     .finish = finish_exchange,
 };
 
+/* The printer must not count the second cartridge as full, so the first one starts again without a swap. */
+static outcome_t fill_first_only(void)
+{
+    maintenance_cancel_exchange();
+    app.cartridge = app.cartridge == CARTRIDGE_BLACK ? CARTRIDGE_COLOR : CARTRIDGE_BLACK;
+
+    outcome_t outcome = maintenance_begin_exchange(app.cartridge);
+
+    return outcome == OUTCOME_DONE ? maintenance_finish_exchange(&app.fresh_status) : outcome;
+}
+
+static const task_t FILL_FIRST_ONLY = {
+    .heading = L"Tintafeltöltés...",
+    .detail = L"NE húzd ki a nyomtatót. Ez néhány percig tart.",
+    .run = fill_first_only,
+    .finish = finish_exchange,
+};
+
 static const task_t CANCEL_EXCHANGE = {
     .heading = L"Patroncsere megszakítása...",
     .detail = L"A patrontartó visszamegy a helyére.",
@@ -404,11 +427,28 @@ static const task_t WAIT_FOR_SWAP = {
     .detail = L"A nyomtató az új patronra vár.",
 };
 
+/* The printer fills no ink while the other cartridge is empty, so then both are swapped first. */
+static bool are_both_empty(void)
+{
+    const int *ink = app.status.ink;
+
+    return ink[0] == 0 && (ink[1] == 0 || ink[2] == 0 || ink[3] == 0);
+}
+
+static void ask_for_swap(void);
+
+static const task_t MOVE_HOLDER = {
+    .heading = L"Patroncsere előkészítése...",
+    .detail = L"A patrontartó mindjárt a cserehelyre mozog. Ez legfeljebb két percig tart. Még ne nyúlj a patronhoz.",
+    .run = move_holder,
+    .finish = ask_for_swap,
+};
+
 /* The steps come from Epson's manual for this printer. */
 static void ask_for_swap(void)
 {
-    static const question_t SWAP = {
-        .heading = L"Cseréld ki a patront",
+    question_t swap = {
+        .heading = app.cartridge == CARTRIDGE_BLACK ? L"Cseréld ki a fekete patront" : L"Cseréld ki a színes patront",
         .text = L"•  Nyisd fel a patron rögzítőjét, és vedd ki a régit.\n"
                 L"•  Húzd le a SÁRGA szalagot az új patron tetejéről.\n"
                 L"•  Az alján lévő átlátszó fóliát hagyd rajta.\n"
@@ -420,22 +460,22 @@ static void ask_for_swap(void)
     app.task = &WAIT_FOR_SWAP;
     show_state();
 
-    bool swapped = question_ask(app.window, &SWAP) == ANSWER_FIRST;
-
-    start_task(swapped ? &FILL_INK : &CANCEL_EXCHANGE);
+    if (question_ask(app.window, &swap) != ANSWER_FIRST) {
+        start_task(app.has_swapped ? &FILL_FIRST_ONLY : &CANCEL_EXCHANGE);
+    } else if (app.swaps_other_next) {
+        app.swaps_other_next = false;
+        app.has_swapped = true;
+        app.cartridge = app.cartridge == CARTRIDGE_BLACK ? CARTRIDGE_COLOR : CARTRIDGE_BLACK;
+        start_task(&MOVE_HOLDER);
+    } else {
+        start_task(&FILL_INK);
+    }
 }
-
-static const task_t MOVE_HOLDER = {
-    .heading = L"A patrontartó a cserehelyre mozog...",
-    .detail = L"Ez legfeljebb két percig tart. Még ne nyúlj a patronhoz.",
-    .run = move_holder,
-    .finish = ask_for_swap,
-};
 
 static bool is_exchanging(void)
 {
     return app.task == &MOVE_HOLDER || app.task == &WAIT_FOR_SWAP || app.task == &FILL_INK ||
-           app.task == &CANCEL_EXCHANGE;
+           app.task == &FILL_FIRST_ONLY || app.task == &CANCEL_EXCHANGE;
 }
 
 static void start_exchange(void)
@@ -453,6 +493,8 @@ static void start_exchange(void)
 
     if (answer != ANSWER_CANCEL) {
         app.cartridge = answer == ANSWER_FIRST ? CARTRIDGE_BLACK : CARTRIDGE_COLOR;
+        app.swaps_other_next = are_both_empty();
+        app.has_swapped = false;
         start_task(&MOVE_HOLDER);
     }
 }
@@ -463,6 +505,10 @@ static link_t find_link(void)
 
     if (!usb_find_printer(path, sizeof(path))) {
         return LINK_MISSING;
+    }
+
+    if (maintenance_is_talking()) {
+        return LINK_FREE;
     }
 
     if (usb_is_stuck()) {
@@ -622,6 +668,12 @@ static void paint(HWND window)
     EndPaint(window, &area);
 }
 
+static const task_t RELEASE_PRINTER = {
+    .heading = L"",
+    .detail = L"",
+    .run = maintenance_release,
+};
+
 static void close_window(HWND window)
 {
     if (is_exchanging()) {
@@ -632,6 +684,13 @@ static void close_window(HWND window)
     if (app.task) {
         app.closing = true;
         ShowWindow(window, SW_HIDE);
+        return;
+    }
+
+    if (maintenance_is_talking()) {
+        app.closing = true;
+        ShowWindow(window, SW_HIDE);
+        start_task(&RELEASE_PRINTER);
         return;
     }
 

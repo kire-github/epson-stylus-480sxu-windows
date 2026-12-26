@@ -8,7 +8,8 @@ FAULT makes the printer misbehave after its first two-way conversation:
   stuck     it accepts no more data until it gets a USB soft reset
   dead      it accepts no more data at all
 or from the start:
-  empty     the black cartridge is empty: it talks, but accepts no pages until the cartridge is exchanged
+  empty     the black cartridge is empty: it talks, but the first print data jams it until it is unplugged
+  bothempty both cartridges are empty: it fills ink only after both were exchanged
 
 Print data is appended to OUTPUT_FILE; the two-way (IEEE 1284.4, "D4") conversation is shown on stdout.
 """
@@ -90,6 +91,7 @@ class Fault(StrEnum):
     STUCK = "stuck"
     DEAD = "dead"
     EMPTY = "empty"
+    BOTH_EMPTY = "bothempty"
 
 
 class Printer:
@@ -102,6 +104,7 @@ class Printer:
     STATUS_INTERVAL = 0.05
     SMALL_WRITE = 1024
     FILL_INK = 0x80
+    BOTH_CARTRIDGES = {3, 4}
 
     def __init__(self, output_file: Path, fault: Fault) -> None:
         """Start in normal mode. A reply is held until the host gives credit, then waits to be read."""
@@ -112,14 +115,24 @@ class Printer:
         self.held_reply = b""
         self.credit = 0
         self.carriage_questions = 0
+        self.exchanged: set[int] = set()
+        self.filled: set[int] = set()
         self.fault = fault
         self.accepts_data = True
         self.is_chatting = False
 
     def accepts(self, data: bytes) -> bool:
-        """Tell whether there is room for the data. Even an empty printer has room for a short command."""
-        is_page = not self.in_packet_mode and len(data) > self.SMALL_WRITE and any(data)
-        return self.accepts_data and not (is_page and self.fault == Fault.EMPTY)
+        """Tell whether there is room for the data. Without ink a page never fits, and blocks all that follows."""
+        is_page = not self.in_packet_mode and len(data) > self.SMALL_WRITE
+
+        if is_page and self.lacks_ink():
+            self.accepts_data = False
+
+        return self.accepts_data
+
+    def lacks_ink(self) -> bool:
+        """Tell whether a cartridge is empty."""
+        return self.fault in {Fault.EMPTY, Fault.BOTH_EMPTY}
 
     def write(self, data: bytes) -> None:
         """Accept data from the host."""
@@ -131,12 +144,19 @@ class Printer:
 
         if not self.in_packet_mode:
             self.output.write(data)
+            self.jam_without_ink(data)
             return
 
         self.received += data
 
         while self.in_packet_mode and (packet := self.take_packet()):
             self.handle_packet(packet)
+
+    def jam_without_ink(self, print_data: bytes) -> None:
+        """Without ink, even a short piece of print data stays in the way. Not even a reset helps."""
+        if print_data and self.lacks_ink():
+            print("JAMMED by print data", flush=True)
+            self.accepts_data = False
 
     def take_packet(self) -> bytes:
         """Remove one complete packet from the received data, or return nothing."""
@@ -172,6 +192,7 @@ class Printer:
         self.output.write(self.received)
         self.is_chatting = self.fault == Fault.CHATTY and self.STOP_STATUS not in self.received
         self.accepts_data = self.fault not in {Fault.STUCK, Fault.DEAD}
+        self.jam_without_ink(self.received)
         self.received = b""
 
     def reset(self) -> None:
@@ -222,8 +243,13 @@ class Printer:
         """Prepare the answer to a two-letter command, to be sent once there is credit."""
         print("D4 command", name.decode(), hex(argument), flush=True)
 
-        if name == b"xi" and argument == self.FILL_INK and self.fault == Fault.EMPTY:
-            self.fault = Fault.NONE
+        if name == b"xi" and argument != self.FILL_INK:
+            self.exchanged.add(argument)
+        elif name == b"xi":
+            self.filled |= self.exchanged
+            self.fault = Fault.NONE if self.fault == Fault.EMPTY or self.filled == self.BOTH_CARTRIDGES else self.fault
+        elif name == b"ei":
+            self.exchanged.clear()
 
         if name == b"st":
             text = self.status()
@@ -237,13 +263,14 @@ class Printer:
         self.release_reply()
 
     def status(self) -> bytes:
-        """Report 70, 55, 44 and 33 percent of ink, and a printer that is ready unless its black is empty."""
-        ready, error = 4, 0
-        state, black = (error, 0) if self.fault == Fault.EMPTY else (ready, 70)
-        state_field = bytes([0x01, 1, state])
-        ink_field = bytes([0x0F, 13, 3, 0, 0, black, 3, 1, 55, 4, 2, 44, 5, 3, 33])
-        ink_out = bytes([0x02, 1, 5]) if state == error else b""
-        fields = state_field + ink_out + ink_field
+        """Report 70, 55, 44 and 33 percent of ink in the new format, or an empty cartridge like the real printer."""
+        if self.lacks_ink():
+            levels = b"0000372C" if self.fault == Fault.BOTH_EMPTY else b"00372C21"
+            return b"@BDC ST\r\nST:00;ER:05;IQ:" + levels + b";\x0c"
+
+        state_field = bytes([0x01, 1, 4])
+        ink_field = bytes([0x0F, 13, 3, 0, 0, 70, 3, 1, 55, 4, 2, 44, 5, 3, 33])
+        fields = state_field + ink_field
 
         return b"@BDC ST2\r\n" + struct.pack("<H", len(fields)) + fields
 

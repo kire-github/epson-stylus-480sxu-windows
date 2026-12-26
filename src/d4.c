@@ -18,7 +18,7 @@
 #define STATUS_MARK_LENGTH 7
 
 /* Turns off the status messages that the printer sends by itself once it has been asked for its status. */
-#define STOP_STATUS_MESSAGES "\033@\033(R\010\0\0REMOTE1ST\2\0\0\0\033\0\0\0"
+#define STOP_STATUS_MESSAGES "\033@\033@\033(R\010\0\0REMOTE1ST\2\0\0\0\033\0\0\0"
 
 /* Enough zeros to complete any message in which the printer got stuck. */
 #define FILLER_SIZE 16384
@@ -26,7 +26,7 @@
 #define OPEN_ATTEMPTS 3
 #define CREDIT_RETRY_MS 250
 #define IDLE_DELAY_MS 50
-#define LOGGED_BYTES 32
+#define LOGGED_BYTES 128
 
 #define OPEN_DEADLINE_MS 40000
 #define ASK_DEADLINE_MS 15000
@@ -265,11 +265,12 @@ static bool start_conversation(d4_t *d4)
     return open_channel(d4);
 }
 
-static void leave_packet_mode(d4_t *d4)
+static void leave_packet_mode(d4_t *d4, bool stops_status)
 {
     static const char LEAVE[] = D4_LEAVE_PACKET_MODE STOP_STATUS_MESSAGES;
+    int size = stops_status ? sizeof(LEAVE) - 1 : sizeof(D4_LEAVE_PACKET_MODE) - 1;
 
-    write_bytes(d4, LEAVE, sizeof(LEAVE) - 1);
+    write_bytes(d4, LEAVE, size);
     discard_old_replies(d4);
 }
 
@@ -282,7 +283,7 @@ static void recover(d4_t *d4)
         usb_soft_reset(d4->printer);
     }
 
-    leave_packet_mode(d4);
+    leave_packet_mode(d4, true);
 }
 
 bool d4_open(d4_t *d4)
@@ -303,7 +304,12 @@ bool d4_open(d4_t *d4)
             return true;
         }
 
-        recover(d4);
+        /* The first time gently, because the rest is print data, which jams a printer with an empty cartridge. */
+        if (attempt == 0) {
+            leave_packet_mode(d4, false);
+        } else {
+            recover(d4);
+        }
     }
 
     CloseHandle(d4->printer);
@@ -311,7 +317,7 @@ bool d4_open(d4_t *d4)
     return false;
 }
 
-void d4_close(d4_t *d4)
+void d4_close(d4_t *d4, bool is_ready)
 {
     uint8_t reply[D4_MAX_PACKET];
 
@@ -321,7 +327,7 @@ void d4_close(d4_t *d4)
         run_command(d4, COMMAND_EXIT, "", 0, reply);
     }
 
-    leave_packet_mode(d4);
+    leave_packet_mode(d4, is_ready);
     CloseHandle(d4->printer);
 }
 

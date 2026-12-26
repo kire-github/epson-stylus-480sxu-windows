@@ -102,6 +102,11 @@ static void parse_text_status(const char *reply, printer_status_t *status)
     }
 }
 
+bool status_is_ink_out(const printer_status_t *status)
+{
+    return status->state == STATE_ERROR && status->error == ERROR_INK_OUT;
+}
+
 bool status_read(d4_t *d4, printer_status_t *status)
 {
     uint8_t reply[D4_REPLY_SIZE];

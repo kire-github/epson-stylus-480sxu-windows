@@ -16,6 +16,7 @@ typedef enum {
     OUTCOME_REFUSED,
     OUTCOME_HOLDER_STUCK,
     OUTCOME_STILL_FILLING,
+    OUTCOME_NOT_FILLED,
 } outcome_t;
 
 outcome_t maintenance_read_status(printer_status_t *status);
@@ -25,11 +26,22 @@ outcome_t maintenance_print_nozzle_check(void);
 
 outcome_t maintenance_clean_heads(void);
 
-/* When this is done, the cartridge can be swapped and one of the two functions below must follow. */
+/*
+ * When this is done, the cartridge can be swapped. Then one of the two functions below must follow,
+ * or this one again for the other cartridge.
+ */
 outcome_t maintenance_begin_exchange(cartridge_t cartridge);
 
 outcome_t maintenance_finish_exchange(printer_status_t *status);
 
 outcome_t maintenance_cancel_exchange(void);
+
+/*
+ * After reading an empty cartridge the conversation stays open, and with it the turn, because the printer
+ * may not listen a second time. It ends with the exchange or with maintenance_release.
+ */
+bool maintenance_is_talking(void);
+
+outcome_t maintenance_release(void);
 
 #endif

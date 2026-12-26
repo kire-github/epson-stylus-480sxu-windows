@@ -22,6 +22,8 @@ typedef struct {
 
 extern const printer_status_t STATUS_UNKNOWN;
 
+bool status_is_ink_out(const printer_status_t *status);
+
 /* Returns whether the printer answered. */
 bool status_read(d4_t *d4, printer_status_t *status);
 
