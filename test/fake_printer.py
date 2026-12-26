@@ -104,6 +104,7 @@ class Printer:
     STATUS_INTERVAL = 0.05
     SMALL_WRITE = 1024
     FILL_INK = 0x80
+    GO_HOME = 0xFF
     BOTH_CARTRIDGES = {3, 4}
 
     def __init__(self, output_file: Path, fault: Fault) -> None:
@@ -114,7 +115,9 @@ class Printer:
         self.reply = b""
         self.held_reply = b""
         self.credit = 0
-        self.carriage_questions = 0
+        self.is_moving = False
+        self.is_home = True
+        self.is_busy = False
         self.exchanged: set[int] = set()
         self.filled: set[int] = set()
         self.fault = fault
@@ -244,8 +247,11 @@ class Printer:
         print("D4 command", name.decode(), hex(argument), flush=True)
 
         if name == b"xi" and argument != self.FILL_INK:
+            self.is_moving = self.is_busy = True
+            self.is_home = argument == self.GO_HOME
             self.exchanged.add(argument)
         elif name == b"xi":
+            self.is_home = self.is_busy = True
             self.filled |= self.exchanged
             self.fault = Fault.NONE if self.fault == Fault.EMPTY or self.filled == self.BOTH_CARTRIDGES else self.fault
         elif name == b"ei":
@@ -254,8 +260,15 @@ class Printer:
         if name == b"st":
             text = self.status()
         elif name == b"cx":
-            self.carriage_questions += 1
-            text = b"cx:FF;\x0c" if self.carriage_questions == 1 else b"cx:01;\x0c"
+            position = b"00" if self.is_home else b"01"
+            text = b"cx:" + (b"FF" if self.is_moving else position) + b";\x0c"
+            self.is_moving = False
+        elif name == b"ei" and self.is_busy:
+            text = b"ei:BUSY;\x0c"
+            self.is_busy = False
+        elif name == b"ei":
+            text = b"ei:00OK;\x0c"
+            print("ENDED with the holder", "at home" if self.is_home else "STILL AT THE FRONT", flush=True)
         else:
             text = name + b":%02XOK;\x0c" % argument
 

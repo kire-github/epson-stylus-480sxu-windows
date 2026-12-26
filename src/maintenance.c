@@ -125,7 +125,6 @@ outcome_t maintenance_begin_exchange(cartridge_t cartridge)
     cartridge_result_t result = cartridge_begin(&conversation, cartridge);
 
     if (result != CARTRIDGE_IN_PLACE) {
-        cartridge_end(&conversation);
         maintenance_read_status(&status);
     }
 
@@ -152,10 +151,11 @@ outcome_t maintenance_finish_exchange(printer_status_t *status)
 outcome_t maintenance_cancel_exchange(void)
 {
     printer_status_t status;
+    bool is_home = cartridge_cancel(&conversation);
 
-    cartridge_end(&conversation);
+    maintenance_read_status(&status);
 
-    return maintenance_read_status(&status);
+    return is_home ? OUTCOME_DONE : OUTCOME_HOLDER_STUCK;
 }
 
 bool maintenance_is_talking(void)

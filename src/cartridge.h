@@ -18,6 +18,9 @@ cartridge_result_t cartridge_begin(d4_t *d4, cartridge_t cartridge);
 /* Fills the ink system after the exchange. Returns whether the printer became ready, and its last status. */
 bool cartridge_fill(d4_t *d4, printer_status_t *status);
 
+/* Moves the cartridge holder back without filling ink, and ends the exchange. Returns whether it got back. */
+bool cartridge_cancel(d4_t *d4);
+
 /* Must follow every exchange that reached CARTRIDGE_IN_PLACE, or the printer keeps waiting for a cartridge. */
 void cartridge_end(d4_t *d4);
 
