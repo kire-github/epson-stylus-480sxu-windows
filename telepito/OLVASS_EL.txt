@@ -1,0 +1,41 @@
+EPSON STYLUS COLOR 480SXU - 64 BITES WINDOWS 7 (SP1), 10 ÉS 11
+
+TELEPÍTÉS
+1. Csomagold ki a teljes ZIP fájlt egy mappába (ne a ZIP-ből indítsd).
+2. Dugd be a nyomtató USB-kábelét, és kapcsold be a nyomtatót.
+3. Kattints duplán a Telepites.cmd fájlra, és engedélyezd a rendszergazdai kérést.
+   Ha a Windows figyelmeztet ("A Windows megvédte a számítógépet"):
+   További információ > Futtatás mindenképpen. A program nincs aláírva.
+4. Nyomtass az "Epson Stylus COLOR 480SXU" nevű nyomtatóra bármelyik programból.
+
+KARBANTARTÁS
+A nyomtatón nincs gomb, ezért ezek itt érhetők el:
+Start menü > Epson 480 karbantartás
+  1  Állapot és tintaszint
+  2  Fúvókateszt
+  3  Fejtisztítás
+  4  Patroncsere (csak új patronnal kezdd el, és kövesd az utasításokat)
+
+HA NEM NYOMTAT
+- Kapcsold ki-be a nyomtatót, és várj fél percet. Amíg a nyomtató nincs
+  bekapcsolva, a munka a Windows nyomtatási sorában várakozik.
+- Nézd meg a naplót: C:\ProgramData\Epson480\naplo.txt
+  "printer ready"    = a program látja a nyomtatót
+  "sent to printer"  = az oldal elment a nyomtatónak
+- Az A4-nél nagyobb oldalakat a program A4-re kicsinyíti.
+
+JOBB VAGY GYORSABB MINŐSÉG
+Windows 7: Feladatütemező > Epson480 > Tulajdonságok > Műveletek > Szerkesztés,
+  és az argumentumok végére írd oda: Quality=Photo   Utána indítsd újra a gépet.
+Windows 10 és 11: rendszergazdai PowerShellben (Photo helyett lehet Draft, Standard vagy High):
+  $a = New-ScheduledTaskAction -Execute "$env:ProgramFiles\Epson480\epson480.exe" -Argument 'serve C:\ProgramData\Epson480\naplo.txt Quality=Photo'
+  Set-ScheduledTask Epson480 -Action $a; Stop-ScheduledTask Epson480; Start-ScheduledTask Epson480
+
+ELTÁVOLÍTÁS
+Kattints duplán az Eltavolitas.cmd fájlra.
+
+LICENC
+Nem az Epson terméke, garancia nélkül. Az epson480 és a Gutenprint 5.3.5
+licence GPL-2.0-or-later (gimp-print.sourceforge.io), a Ghostscript 10.08.1
+licence AGPL-3.0 (ghostscript.com). A licencek és az epson480 forráskódja
+a "licenc" mappában vannak.

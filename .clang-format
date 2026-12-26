@@ -1,0 +1,9 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Linux
+InsertBraces: true
+AlignEscapedNewlines: Left
+AllowShortFunctionsOnASingleLine: None
+SeparateDefinitionBlocks: Always
+IncludeBlocks: Preserve
