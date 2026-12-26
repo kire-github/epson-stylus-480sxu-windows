@@ -1,0 +1,74 @@
+# Hungarian text => English text, for the program, the installers and the names of their files.
+# scripts/translate.pl applies this list. The longest match wins.
+
+# File names
+Telepites => Install
+Eltavolitas => Uninstall
+telepites => install
+eltavolitas => uninstall
+naplo.txt => log.txt
+feladat.xml => task.xml
+proba. => test.
+karbantartás => maintenance
+
+# Installers
+Epson Stylus COLOR 480SXU telepítése 64 bites Windows 10 és 11 alá. => Installs the Epson Stylus COLOR 480SXU on 64-bit Windows 10 and 11.
+Epson Stylus COLOR 480SXU telepítése 64 bites Windows 7 SP1 alá. => Installs the Epson Stylus COLOR 480SXU on 64-bit Windows 7 SP1.
+Az Epson Stylus COLOR 480SXU nyomtató és háttérprogram eltávolítása (Windows 10 és 11). => Removes the Epson Stylus COLOR 480SXU printer and its background program (Windows 10 and 11).
+Az Epson Stylus COLOR 480SXU nyomtató és háttérprogram eltávolítása (Windows 7). => Removes the Epson Stylus COLOR 480SXU printer and its background program (Windows 7).
+HIBA: => ERROR:
+64 bites Windows 10 vagy 11 szükséges. => This needs 64-bit Windows 10 or 11.
+64 bites Windows 7 szükséges, SP1 szervizcsomaggal. => This needs 64-bit Windows 7 with Service Pack 1.
+A Visual C++ telepítése nem sikerült (hibakód: => Installing Visual C++ failed (error code:
+Indítsd újra a gépet, majd futtasd újra a telepítőt. => Restart the PC, then run the installer again.
+Az oldalátalakító nem működik ezen a gépen. => The page converter does not work on this PC.
+A háttérprogram ütemezése nem sikerült. => Could not schedule the background program.
+A Windows PostScript-meghajtója nem található. => Could not find the PostScript driver of Windows.
+A nyomtatót nem sikerült hozzáadni. => Could not add the printer.
+Korábbi változat eltávolítása... => Removing any earlier version...
+Fájlok másolása... => Copying files...
+A Microsoft Visual C++ futtatókörnyezet telepítése... => Installing the Microsoft Visual C++ runtime...
+A Microsoft Visual C++ futtatókörnyezet telepítése (több perc is lehet)... => Installing the Microsoft Visual C++ runtime (this can take several minutes)...
+Próbaoldal átalakítása... => Converting a test page...
+Háttérprogram beállítása... => Setting up the background program...
+Nyomtató hozzáadása... => Adding the printer...
+Kész. A nyomtató neve: => Done. The printer is called:
+Tintaszint, fejtisztítás, patroncsere: Start menü > => Ink levels, head cleaning, cartridge exchange: Start menu >
+
+# Maintenance menu
+Állapot és tintaszint => Status and ink levels
+Fúvókateszt (tegyél be papírt) => Nozzle check (load paper first)
+Fejtisztítás (tintát fogyaszt) => Head cleaning (uses ink)
+Patroncsere => Cartridge exchange
+Kilépés => Exit
+Választás: => Choice:
+Elküldve. Ha a mintában hézag van, jöhet a fejtisztítás. => Sent. If the pattern has gaps, clean the heads.
+Elküldve. Várj, amíg a lámpa nem villog, aztán fúvókateszt. => Sent. Wait until the light stops blinking, then print a nozzle check.
+Nem érem el a nyomtatót. Be van kapcsolva és csatlakoztatva? => Cannot reach the printer. Is it turned on and connected?
+Nem tudok beszélni a nyomtatóval. Be van kapcsolva? Nem nyomtat éppen? => Cannot talk to the printer. Is it turned on? Is it printing right now?
+
+# Printer status
+"Fekete" => "Black"
+"Cián" => "Cyan"
+"Bíbor" => "Magenta"
+"Sárga" => "Yellow"
+"Tinta" => "Ink"
+A nyomtató készen áll. => The printer is ready.
+A nyomtató hibát jelez (papír, patron?). => The printer reports an error (paper, cartridge?).
+A nyomtató nem adott állapotot. => The printer did not report its status.
+A nyomtató dolgozik. => The printer is busy.
+
+# Cartridge exchange
+(i/n) => (y/n)
+'i' => 'y'
+'I' => 'Y'
+Csak új patronnal kezdj bele. Folytatod? => Only start this if you have a new cartridge. Continue?
+Nem tudok beszélni a nyomtatóval. Kapcsold ki-be, majd próbáld újra. => Cannot talk to the printer. Turn it off and on, then try again.
+A nyomtató most nem engedi a patroncserét (talán még dolgozik). => The printer does not allow a cartridge exchange now (it may still be busy).
+A patrontartó a cserehelyre mozog, várj... => The cartridge holder is moving to the exchange position, please wait...
+A patrontartó nem jelezte, hogy a helyén van. Ne erőltesd kézzel! => The cartridge holder did not report that it is in position. Do not force it by hand!
+Cseréld ki a patront és zárd le a fedelet. Kicserélted? => Replace the cartridge and close its cover. Have you replaced it?
+Tintafeltöltés. NE kapcsold ki a nyomtatót... => Filling the ink system. Do NOT turn off the printer...
+A nyomtató nem igazolta vissza a feltöltést. => The printer did not confirm the filling.
+"Kész." => "Done."
+A nyomtató még dolgozik; várd meg, amíg a lámpa nem villog. => The printer is still busy; wait until the light stops blinking.

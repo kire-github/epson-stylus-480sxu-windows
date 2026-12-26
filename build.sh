@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build Epson480.zip, the package for the Windows PC.
+# Build the packages for the Windows PC: Epson480.zip (Hungarian) and Epson480-English.zip.
 #
 # Usage: ./build.sh      needs Docker, curl and zip
 #
@@ -14,8 +14,6 @@ GHOSTSCRIPT_SHA256="e661bfbbbbbd3935a5b6f26dd5e5856e3b1434288178a1132be1cdd5fc28
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="${PROJECT_DIR}/build"
-PACKAGE_DIR="${BUILD_DIR}/Epson480"
-ZIP_FILE="${PROJECT_DIR}/Epson480.zip"
 
 # Download a file unless it is already there, and verify it either way.
 download() {
@@ -34,37 +32,27 @@ download() {
 # Cross-compile for Windows in a throwaway Debian container.
 compile() {
     echo "Compiling for 64-bit Windows"
-    rm -rf "${PACKAGE_DIR}"
 
     docker run --rm \
-        --volume "${PROJECT_DIR}/src:/src:ro" \
-        --volume "${PROJECT_DIR}/scripts:/scripts:ro" \
+        --volume "${PROJECT_DIR}:/project:ro" \
         --volume "${BUILD_DIR}:/build" \
-        debian:trixie /scripts/compile.sh
+        debian:trixie /project/scripts/compile.sh
 }
 
-# The readme gets CRLF line endings and a byte order mark, for the Notepad of older Windows versions.
-add_installer() {
-    local readme="OLVASS_EL.txt"
-
-    cp "${PROJECT_DIR}"/telepito/*.cmd "${PROJECT_DIR}"/telepito/*.ps1 "${PACKAGE_DIR}/"
-
-    {
-        printf '\xef\xbb\xbf'
-        sed $'s/$/\r/' "${PROJECT_DIR}/telepito/${readme}"
-    } >"${PACKAGE_DIR}/${readme}"
-}
-
+# Usage: create_zip <language> <zip file>
 create_zip() {
-    rm -f "${ZIP_FILE}"
-    (cd "${BUILD_DIR}" && zip -qr "${ZIP_FILE}" "$(basename "${PACKAGE_DIR}")")
+    local language_dir="${BUILD_DIR}/$1"
+    local zip_file="${PROJECT_DIR}/$2"
 
-    echo "Built ${ZIP_FILE}"
+    rm -f "${zip_file}"
+    (cd "${language_dir}" && zip -qr "${zip_file}" Epson480)
+
+    echo "Built ${zip_file}"
 }
 
 mkdir -p "${BUILD_DIR}"
 download "${GUTENPRINT_URL}" "${GUTENPRINT_SHA256}" "${BUILD_DIR}/gutenprint.tar.xz"
 download "${GHOSTSCRIPT_URL}" "${GHOSTSCRIPT_SHA256}" "${BUILD_DIR}/ghostscript.exe"
 compile
-add_installer
-create_zip
+create_zip hungarian Epson480.zip
+create_zip english Epson480-English.zip

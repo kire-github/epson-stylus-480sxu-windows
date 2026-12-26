@@ -11,7 +11,7 @@ enum { STATE_UNKNOWN = -1, STATE_ERROR = 0, STATE_READY = 4 };
 /* Asks the printer for its state, and prints the ink levels if wanted. */
 int status_read(d4_t *d4, bool show_ink);
 
-/* Puts a state into Hungarian words. */
+/* Puts a state into words. */
 const char *status_describe(int state);
 
 #endif

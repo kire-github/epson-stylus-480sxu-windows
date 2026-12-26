@@ -3,13 +3,14 @@
     Az Epson Stylus COLOR 480SXU nyomtató és háttérprogram eltávolítása (Windows 7).
 .DESCRIPTION
     Also runs at the start of every installation, so nothing here may fail when a part is missing.
+    The name of the shortcut depends on the language of the installed version.
 #>
 $ErrorActionPreference = 'SilentlyContinue'
 
 $PrinterName = 'Epson Stylus COLOR 480SXU'
 $ProgramFolder = "$env:ProgramFiles\Epson480"
 $DataFolder = "$env:ProgramData\Epson480"
-$ShortcutPath = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Epson 480 karbantartás.lnk"
+$ShortcutPath = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Epson 480 *.lnk"
 $TaskName = 'Epson480'
 $PortName = 'EPSON480'
 $MaxPortAttempts = 10

@@ -1,4 +1,4 @@
-/* The guided cartridge exchange, in Hungarian. */
+/* The guided cartridge exchange. */
 #ifndef CARTRIDGE_H
 #define CARTRIDGE_H
 
