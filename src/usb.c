@@ -157,22 +157,22 @@ static int write_once(HANDLE printer, const void *data, DWORD size, DWORD timeou
     return finish_transfer(printer, &transfer, timeout_ms);
 }
 
+/* What a cancelled transfer claims to have sent is not reliable, so reaching the time limit is always a failure. */
 bool usb_write(HANDLE printer, const void *data, DWORD size, DWORD timeout_ms)
 {
     const uint8_t *remaining = data;
-    ULONGLONG start = GetTickCount64();
+    ULONGLONG end = GetTickCount64() + timeout_ms;
 
     while (size > 0) {
-        ULONGLONG elapsed = GetTickCount64() - start;
+        ULONGLONG now = GetTickCount64();
+        int written = now < end ? write_once(printer, remaining, size, (DWORD)(end - now)) : 0;
 
-        if (elapsed >= timeout_ms) {
-            SetLastError(ERROR_TIMEOUT);
+        if (written < 0) {
             return false;
         }
 
-        int written = write_once(printer, remaining, size, timeout_ms - (DWORD)elapsed);
-
-        if (written < 0) {
+        if (GetTickCount64() >= end) {
+            SetLastError(ERROR_TIMEOUT);
             return false;
         }
 

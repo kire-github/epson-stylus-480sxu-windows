@@ -368,6 +368,18 @@ static bool is_answer_to(const char *command, const uint8_t *answer, int length)
            !memcmp(answer, STATUS_MARK, STATUS_MARK_LENGTH);
 }
 
+/* Waits for the printer's next message. If none comes, it may have missed its permission to send one. */
+static int receive_message(d4_t *d4, uint8_t *packet)
+{
+    int length = receive_packet(d4, packet, REPLY_TIMEOUT_MS);
+
+    if (length == 0 && give_credit(d4)) {
+        length = receive_packet(d4, packet, REPLY_TIMEOUT_MS);
+    }
+
+    return length;
+}
+
 /*
  * The printer gets its permission to answer before the question, or the answer may get lost.
  * A status message that it sends in between uses up that permission, so it needs another one.
@@ -383,7 +395,7 @@ int d4_ask(d4_t *d4, const char *command, uint8_t argument, uint8_t reply[D4_REP
         return 0;
     }
 
-    while ((length = receive_packet(d4, reply, REPLY_TIMEOUT_MS)) > 0) {
+    while ((length = receive_message(d4, reply)) > 0) {
         if (reply[0] != d4->channel) {
             continue;
         }

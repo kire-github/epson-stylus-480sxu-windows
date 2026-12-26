@@ -110,6 +110,7 @@ class Printer:
         self.received = b""
         self.reply = b""
         self.held_reply = b""
+        self.credit = 0
         self.carriage_questions = 0
         self.fault = fault
         self.accepts_data = True
@@ -202,7 +203,18 @@ class Printer:
         }[command]
         self.reply += struct.pack(">BBHBBBB", 0, 0, 8 + len(contents), 1, 0, command | 0x80, 0) + contents
 
+        if command == D4Command.OPEN_CHANNEL:
+            self.credit = 0
+            self.held_reply = b""
+
         if command == D4Command.GIVE_CREDIT:
+            self.credit += 1
+            self.release_reply()
+
+    def release_reply(self) -> None:
+        """Send the held reply if the host allows it."""
+        if self.held_reply and self.credit:
+            self.credit -= 1
             self.reply += self.held_reply
             self.held_reply = b""
 
@@ -222,6 +234,7 @@ class Printer:
             text = name + b":%02XOK;\x0c" % argument
 
         self.held_reply = struct.pack(">BBHBB", D4_CHANNEL, D4_CHANNEL, D4_HEADER_SIZE + len(text), 0, 1) + text
+        self.release_reply()
 
     def status(self) -> bytes:
         """Report 70, 55, 44 and 33 percent of ink, and a printer that is ready unless its black is empty."""
