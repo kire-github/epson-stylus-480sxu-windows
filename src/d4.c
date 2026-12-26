@@ -1,8 +1,10 @@
-/* The packet exchange follows mtink by Jean-Jacques Sarton. */
+/* The packet exchange follows mtink by Jean-Jacques Sarton and escputil from Gutenprint. */
 #include "d4.h"
 
+#include <stdio.h>
 #include <string.h>
 
+#include "log.h"
 #include "usb.h"
 
 #define ENTER_PACKET_MODE "\0\0\0\033\001@EJL 1284.4\n@EJL\n@EJL\n"
@@ -10,15 +12,28 @@
 #define PROTOCOL_REVISION 0x10
 #define REPLY_FLAG 0x80
 #define MAX_COMMAND_PACKET 64
+#define CHANNEL_ALREADY_OPEN 6
+
+/* Turns off the status messages that the printer sends by itself once it has been asked for its status. */
+#define STOP_STATUS_MESSAGES "\033@\033(R\010\0\0REMOTE1ST\2\0\0\0\033\0\0\0"
+
+/* Enough zeros to complete any message in which the printer got stuck. */
+#define FILLER_SIZE 16384
 
 #define OPEN_ATTEMPTS 3
-#define CREDIT_ATTEMPTS 11
 #define CREDIT_RETRY_MS 250
-#define ENTER_TIMEOUT_MS 3000
-#define REPLY_TIMEOUT_MS 5000
-#define READ_TIMEOUT_MS 1000
-#define FLUSH_TIMEOUT_MS 200
 #define IDLE_DELAY_MS 50
+#define LOGGED_BYTES 32
+
+#define OPEN_DEADLINE_MS 40000
+#define ASK_DEADLINE_MS 15000
+#define CLOSE_DEADLINE_MS 8000
+#define WRITE_TIMEOUT_MS 4000
+#define ENTER_TIMEOUT_MS 2000
+#define REPLY_TIMEOUT_MS 4000
+#define READ_TIMEOUT_MS 500
+#define DISCARD_TIMEOUT_MS 1500
+#define QUIET_TIME_MS 200
 
 /* Packet layout: two channel numbers, a big-endian length, credit, control; then the contents. */
 enum {
@@ -41,6 +56,43 @@ typedef enum {
     COMMAND_EXIT = 8,
     COMMAND_FIND_SERVICE = 9,
 } d4_command_t;
+
+static void set_deadline(d4_t *d4, DWORD timeout_ms)
+{
+    d4->deadline = GetTickCount64() + timeout_ms;
+}
+
+/* Shortens a timeout so that it ends at the deadline. */
+static DWORD limit_timeout(const d4_t *d4, DWORD timeout_ms)
+{
+    ULONGLONG now = GetTickCount64();
+
+    if (now >= d4->deadline) {
+        return 0;
+    }
+
+    return (DWORD)min(timeout_ms, d4->deadline - now);
+}
+
+static void log_bytes(const char *title, const uint8_t *data, int size)
+{
+    char text[3 * LOGGED_BYTES + 1] = "";
+
+    for (int i = 0; i < size && i < LOGGED_BYTES; i++) {
+        snprintf(text + 3 * i, sizeof(text) - 3 * i, "%02x ", data[i]);
+    }
+
+    log_message("%s %d: %s", title, size, text);
+}
+
+static bool write_bytes(d4_t *d4, const void *data, int size)
+{
+    bool written = usb_write(d4->printer, data, size, limit_timeout(d4, WRITE_TIMEOUT_MS));
+
+    log_bytes(written ? "sent" : "NOT sent", data, size);
+
+    return written;
+}
 
 /*
  * Moves a complete packet out of the receive buffer. Returns its length, or 0 if there is none yet.
@@ -73,17 +125,14 @@ static int take_packet(d4_t *d4, uint8_t *packet)
 /* Waits for the next packet. Returns its length, or 0 on timeout. */
 static int receive_packet(d4_t *d4, uint8_t *packet, DWORD timeout_ms)
 {
-    ULONGLONG deadline = GetTickCount64() + timeout_ms;
+    ULONGLONG end = GetTickCount64() + limit_timeout(d4, timeout_ms);
 
-    for (;;) {
+    while (GetTickCount64() < end) {
         int length = take_packet(d4, packet);
 
         if (length > 0) {
+            log_bytes("received", packet, length);
             return length;
-        }
-
-        if (GetTickCount64() >= deadline) {
-            return 0;
         }
 
         int size =
@@ -99,6 +148,10 @@ static int receive_packet(d4_t *d4, uint8_t *packet, DWORD timeout_ms)
 
         d4->received_size += size;
     }
+
+    log_message("no answer");
+
+    return 0;
 }
 
 static bool is_reply_to(d4_command_t command, const uint8_t *packet, int length)
@@ -107,8 +160,8 @@ static bool is_reply_to(d4_command_t command, const uint8_t *packet, int length)
            packet[COMMAND_OFFSET] == (command | REPLY_FLAG);
 }
 
-/* Sends a protocol command. Returns the length of its reply, or 0 if the printer refused or kept silent. */
-static int run_command(d4_t *d4, d4_command_t command, const void *arguments, int arguments_size, uint8_t *reply)
+/* Sends a protocol command. Returns the length of its reply, or 0 if there is none. */
+static int exchange_command(d4_t *d4, d4_command_t command, const void *arguments, int arguments_size, uint8_t *reply)
 {
     int size = ARGUMENTS_OFFSET + arguments_size;
     uint8_t packet[MAX_COMMAND_PACKET] = {0, 0, 0, (uint8_t)size, 1, 0, (uint8_t)command};
@@ -116,36 +169,70 @@ static int run_command(d4_t *d4, d4_command_t command, const void *arguments, in
 
     memcpy(packet + ARGUMENTS_OFFSET, arguments, arguments_size);
 
-    if (!usb_write(d4->printer, packet, size)) {
+    if (!write_bytes(d4, packet, size)) {
         return 0;
     }
 
     while ((length = receive_packet(d4, reply, REPLY_TIMEOUT_MS)) > 0) {
         if (is_reply_to(command, reply, length)) {
-            return reply[RESULT_OFFSET] == 0 ? length : 0;
+            return length;
         }
     }
 
     return 0;
 }
 
+/* Like exchange_command, but also returns 0 if the printer refused. */
+static int run_command(d4_t *d4, d4_command_t command, const void *arguments, int arguments_size, uint8_t *reply)
+{
+    int length = exchange_command(d4, command, arguments, arguments_size, reply);
+
+    return length > 0 && reply[RESULT_OFFSET] == 0 ? length : 0;
+}
+
+/* Reads until the printer is quiet, but not forever: it may keep sending status messages. */
 static void discard_old_replies(d4_t *d4)
 {
     uint8_t discarded[D4_MAX_PACKET];
+    ULONGLONG end = GetTickCount64() + limit_timeout(d4, DISCARD_TIMEOUT_MS);
+    int size;
 
-    while (usb_read(d4->printer, discarded, sizeof(discarded), FLUSH_TIMEOUT_MS) > 0) {
-    }
+    do {
+        size = usb_read(d4->printer, discarded, sizeof(discarded), QUIET_TIME_MS);
+
+        if (size > 0) {
+            log_bytes("discarded", discarded, size);
+        }
+    } while (size > 0 && GetTickCount64() < end);
 
     d4->received_size = 0;
 }
 
-/* Asks for packets of 0x0200 = 512 bytes in both directions, and no credit yet. */
+static bool close_channel(d4_t *d4)
+{
+    const uint8_t arguments[] = {d4->channel, d4->channel, 0};
+    uint8_t reply[D4_MAX_PACKET];
+
+    return run_command(d4, COMMAND_CLOSE_CHANNEL, arguments, sizeof(arguments), reply) > 0;
+}
+
+/*
+ * Asks for packets of 0x0200 = 512 bytes in both directions, and no credit yet.
+ * A channel that an earlier conversation left open is closed first.
+ */
 static bool open_channel(d4_t *d4)
 {
     const uint8_t arguments[] = {d4->channel, d4->channel, 0x02, 0x00, 0x02, 0x00, 0, 0, 0, 0};
     uint8_t reply[D4_MAX_PACKET];
 
-    return run_command(d4, COMMAND_OPEN_CHANNEL, arguments, sizeof(arguments), reply) > 0;
+    int length = exchange_command(d4, COMMAND_OPEN_CHANNEL, arguments, sizeof(arguments), reply);
+
+    if (length > 0 && reply[RESULT_OFFSET] == CHANNEL_ALREADY_OPEN) {
+        close_channel(d4);
+        length = exchange_command(d4, COMMAND_OPEN_CHANNEL, arguments, sizeof(arguments), reply);
+    }
+
+    return length > 0 && reply[RESULT_OFFSET] == 0;
 }
 
 /* Enters packet mode and opens the control channel. */
@@ -156,7 +243,7 @@ static bool start_conversation(d4_t *d4)
 
     discard_old_replies(d4);
 
-    if (!usb_write(d4->printer, ENTER_PACKET_MODE, sizeof(ENTER_PACKET_MODE) - 1)) {
+    if (!write_bytes(d4, ENTER_PACKET_MODE, sizeof(ENTER_PACKET_MODE) - 1)) {
         return false;
     }
 
@@ -175,6 +262,26 @@ static bool start_conversation(d4_t *d4)
     return open_channel(d4);
 }
 
+static void leave_packet_mode(d4_t *d4)
+{
+    static const char LEAVE[] = D4_LEAVE_PACKET_MODE STOP_STATUS_MESSAGES;
+
+    write_bytes(d4, LEAVE, sizeof(LEAVE) - 1);
+    discard_old_replies(d4);
+}
+
+/* Gets the printer out of a half-finished message. The reset comes only when it accepts nothing at all. */
+static void recover(d4_t *d4)
+{
+    static const uint8_t FILLER[FILLER_SIZE];
+
+    if (!write_bytes(d4, FILLER, sizeof(FILLER))) {
+        usb_soft_reset(d4->printer);
+    }
+
+    leave_packet_mode(d4);
+}
+
 bool d4_open(d4_t *d4)
 {
     memset(d4, 0, sizeof(*d4));
@@ -184,10 +291,16 @@ bool d4_open(d4_t *d4)
         return false;
     }
 
+    set_deadline(d4, OPEN_DEADLINE_MS);
+
     for (int attempt = 0; attempt < OPEN_ATTEMPTS; attempt++) {
+        log_message("opening conversation, attempt %d", attempt + 1);
+
         if (start_conversation(d4)) {
             return true;
         }
+
+        recover(d4);
     }
 
     CloseHandle(d4->printer);
@@ -197,25 +310,33 @@ bool d4_open(d4_t *d4)
 
 void d4_close(d4_t *d4)
 {
-    const uint8_t channel[] = {d4->channel, d4->channel, 0};
     uint8_t reply[D4_MAX_PACKET];
 
-    run_command(d4, COMMAND_CLOSE_CHANNEL, channel, sizeof(channel), reply);
-    run_command(d4, COMMAND_EXIT, "", 0, reply);
-    usb_write(d4->printer, D4_LEAVE_PACKET_MODE, sizeof(D4_LEAVE_PACKET_MODE) - 1);
+    set_deadline(d4, CLOSE_DEADLINE_MS);
+
+    if (close_channel(d4)) {
+        run_command(d4, COMMAND_EXIT, "", 0, reply);
+    }
+
+    leave_packet_mode(d4);
     CloseHandle(d4->printer);
 }
 
-/* Asks permission to send one packet; the printer may need a few moments. */
+/* Asks permission to send one packet. A busy printer grants it only after a few moments. */
 static bool obtain_credit(d4_t *d4)
 {
     const uint8_t request[] = {d4->channel, d4->channel, 0x00, 0x80, 0xff, 0xff};
     uint8_t reply[D4_MAX_PACKET];
 
-    for (int attempt = 0; attempt < CREDIT_ATTEMPTS; attempt++) {
-        int length = run_command(d4, COMMAND_REQUEST_CREDIT, request, sizeof(request), reply);
+    while (limit_timeout(d4, 1) > 0) {
+        int length = exchange_command(d4, COMMAND_REQUEST_CREDIT, request, sizeof(request), reply);
 
-        if (length >= CREDIT_REPLY_SIZE && (reply[GRANTED_CREDIT_OFFSET] || reply[GRANTED_CREDIT_OFFSET + 1])) {
+        if (length == 0) {
+            return false;
+        }
+
+        if (length >= CREDIT_REPLY_SIZE && reply[RESULT_OFFSET] == 0 &&
+            (reply[GRANTED_CREDIT_OFFSET] || reply[GRANTED_CREDIT_OFFSET + 1])) {
             return true;
         }
 
@@ -225,14 +346,17 @@ static bool obtain_credit(d4_t *d4)
     return false;
 }
 
+/* The printer gets its permission to answer before the question, or the answer may get lost. */
 int d4_ask(d4_t *d4, const char *command, uint8_t argument, uint8_t reply[D4_REPLY_SIZE])
 {
     const uint8_t packet[] = {d4->channel, d4->channel, 0, 11, 0, 1, command[0], command[1], 1, 0, argument};
     const uint8_t one_credit[] = {d4->channel, d4->channel, 0, 1};
     int length;
 
-    if (!obtain_credit(d4) || !usb_write(d4->printer, packet, sizeof(packet)) ||
-        !run_command(d4, COMMAND_GIVE_CREDIT, one_credit, sizeof(one_credit), reply)) {
+    set_deadline(d4, ASK_DEADLINE_MS);
+
+    if (!obtain_credit(d4) || !run_command(d4, COMMAND_GIVE_CREDIT, one_credit, sizeof(one_credit), reply) ||
+        !write_bytes(d4, packet, sizeof(packet))) {
         return 0;
     }
 

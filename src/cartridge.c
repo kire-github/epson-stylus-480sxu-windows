@@ -90,6 +90,8 @@ void cartridge_exchange(void)
         return;
     }
 
+    puts("Kapcsolódás a nyomtatóhoz (legfeljebb egy perc)...");
+
     if (!d4_open(&d4)) {
         puts("Nem tudok beszélni a nyomtatóval. Kapcsold ki-be, majd próbáld újra.");
         return;

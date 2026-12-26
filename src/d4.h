@@ -14,8 +14,10 @@
 /* Puts the printer back into its normal mode, in which it accepts print data. */
 #define D4_LEAVE_PACKET_MODE "\0\0\0\033\001@EJL 1284.4\n@EJL     \n\033@"
 
+/* Every call below gives up at its deadline, whatever the printer does. */
 typedef struct {
     HANDLE printer;
+    ULONGLONG deadline;
     uint8_t channel;
     uint8_t received[D4_MAX_PACKET];
     int received_size;

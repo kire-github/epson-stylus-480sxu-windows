@@ -16,13 +16,19 @@ HANDLE usb_open_printer(void);
 /* Reads what the printer has to say. Returns the byte count, 0 on timeout, or -1 on failure. */
 int usb_read(HANDLE printer, void *buffer, DWORD size, DWORD timeout_ms);
 
-/* Writes everything, however long that takes: a printer without paper stops accepting data. */
-bool usb_write(HANDLE printer, const void *data, DWORD size);
+/* Writes everything, or gives up after the timeout. */
+bool usb_write(HANDLE printer, const void *data, DWORD size, DWORD timeout_ms);
 
-/* Opens the printer, writes one block of data and closes it again. */
+/* Makes the printer forget all data it has not processed yet. Rescues a printer that accepts nothing anymore. */
+void usb_soft_reset(HANDLE printer);
+
+/* Opens the printer, writes one short block of data and closes it again. */
 bool usb_send(const void *data, DWORD size);
 
-/* Sends a whole file to the printer and logs what went wrong, if anything. */
+/* Sends a whole file, however long that takes: a printer without paper stops accepting data. */
 bool usb_send_file(const char *path);
+
+/* Tells whether any process is sending a file at this moment. */
+bool usb_is_sending_file(void);
 
 #endif

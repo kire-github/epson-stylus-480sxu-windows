@@ -1,7 +1,12 @@
 """
 Simulated USB Epson Stylus COLOR 480SXU for QEMU's usb-redir device. For testing only.
 
-Usage: fake_printer.py PORT OUTPUT_FILE
+Usage: fake_printer.py PORT OUTPUT_FILE [FAULT]
+
+FAULT makes the printer misbehave after its first two-way conversation:
+  chatty    it keeps sending status messages until it is told to stop
+  stuck     it accepts no more data until it gets a USB soft reset
+  dead      it accepts no more data at all
 
 Print data is appended to OUTPUT_FILE; the two-way (IEEE 1284.4, "D4") conversation is shown on stdout.
 """
@@ -9,7 +14,8 @@ Print data is appended to OUTPUT_FILE; the two-way (IEEE 1284.4, "D4") conversat
 import socket
 import struct
 import sys
-from enum import IntEnum
+import time
+from enum import IntEnum, StrEnum
 from pathlib import Path
 
 DEVICE_ID = b"MFG:EPSON;CMD:ESCPL2,BDC,D4;MDL:Stylus COLOR 480SXU;CLS:PRINTER;DES:EPSON Stylus COLOR 480SXU;"
@@ -19,6 +25,8 @@ MAX_PACKET_SIZE = 64
 OUT_ENDPOINT = 0x01
 IN_ENDPOINT = 0x82
 DIRECTION_IN = 0x80
+REQUEST_TYPE_MASK = 0x60
+CLASS_REQUEST = 0x20
 
 DEVICE_DESCRIPTOR = struct.pack("<BBHBBBBHHHBBBB", 18, 1, 0x0110, 0, 0, 0, 8, VENDOR_ID, PRODUCT_ID, 0x0100, 1, 2, 3, 1)
 CONFIGURATION_DESCRIPTOR = (
@@ -72,14 +80,25 @@ class RedirStatus(IntEnum):
     STALL = 4
 
 
+class Fault(StrEnum):
+    """Ways to misbehave."""
+
+    NONE = "none"
+    CHATTY = "chatty"
+    STUCK = "stuck"
+    DEAD = "dead"
+
+
 class Printer:
     """What the real device does with the bytes: print them, or answer when they are D4 packets."""
 
     ENTER_PACKET_MODE = b"\0\0\0\x1b\x01@EJL 1284.4\n@EJL\n"
     MODE_SWITCH = b"\x01@EJL"
     LEAVE_MARK = b"@EJL     "
+    STOP_STATUS = b"ST\2\0\0\0"
+    STATUS_INTERVAL = 0.05
 
-    def __init__(self, output_file: Path) -> None:
+    def __init__(self, output_file: Path, fault: Fault) -> None:
         """Start in normal mode. A reply is held until the host gives credit, then waits to be read."""
         self.output = output_file.open("ab", buffering=0)
         self.in_packet_mode = False
@@ -87,9 +106,15 @@ class Printer:
         self.reply = b""
         self.held_reply = b""
         self.carriage_questions = 0
+        self.fault = fault
+        self.accepts_data = True
+        self.is_chatting = False
 
     def write(self, data: bytes) -> None:
         """Accept data from the host."""
+        if self.STOP_STATUS in data:
+            self.is_chatting = False
+
         if data.startswith(self.ENTER_PACKET_MODE):
             self.in_packet_mode = True
 
@@ -134,7 +159,25 @@ class Printer:
         print("D4 leave", flush=True)
         self.in_packet_mode = False
         self.output.write(self.received)
+        self.is_chatting = self.fault == Fault.CHATTY and self.STOP_STATUS not in self.received
+        self.accepts_data = self.fault not in {Fault.STUCK, Fault.DEAD}
         self.received = b""
+
+    def reset(self) -> None:
+        """Forget everything that is not processed yet."""
+        print("soft reset", flush=True)
+        self.in_packet_mode = False
+        self.received = self.reply = self.held_reply = b""
+
+        if self.fault == Fault.STUCK:
+            self.fault = Fault.NONE
+            self.accepts_data = True
+
+    def chat(self) -> None:
+        """Send a status message that nobody asked for."""
+        if self.is_chatting and not self.reply:
+            time.sleep(self.STATUS_INTERVAL)
+            self.reply = self.status()
 
     def answer_protocol(self, command: D4Command, channels: bytes) -> None:
         """Answer a protocol command, which always succeeds."""
@@ -189,6 +232,7 @@ class UsbDevice:
         self.printer = printer
         self.packet_header = struct.Struct("<III")
         self.pending_reads: list[int] = []
+        self.pending_writes: list[tuple[int, bytes]] = []
         self.handlers = {
             Redir.HELLO: self.on_hello,
             Redir.SET_CONFIGURATION: self.on_set_configuration,
@@ -239,6 +283,9 @@ class UsbDevice:
 
     def deliver_replies(self) -> None:
         """Hand the printer's replies to the reads that wait for them."""
+        if self.pending_reads:
+            self.printer.chat()
+
         while self.pending_reads and self.printer.reply:
             chunk = self.printer.reply[:MAX_PACKET_SIZE]
             self.printer.reply = self.printer.reply[MAX_PACKET_SIZE:]
@@ -281,27 +328,48 @@ class UsbDevice:
         self.send(Redir.ALT_SETTING_STATUS, bytes([RedirStatus.SUCCESS, body[0], 0]), packet_id)
 
     def on_cancel(self, _body: bytes, packet_id: int) -> None:
-        """Drop a read that QEMU no longer waits for."""
+        """Drop a transfer that QEMU no longer waits for."""
         if packet_id in self.pending_reads:
             self.pending_reads.remove(packet_id)
             self.send_bulk(IN_ENDPOINT, RedirStatus.CANCELLED, packet_id)
 
+        for write in self.pending_writes:
+            if write[0] == packet_id:
+                self.pending_writes.remove(write)
+                self.send_bulk(OUT_ENDPOINT, RedirStatus.CANCELLED, packet_id)
+                break
+
     def on_bulk(self, body: bytes, packet_id: int) -> None:
         """Pass print data on, or remember that the host wants to read."""
-        endpoint, _status, size, _stream = self.BULK_HEADER.unpack_from(body)
+        endpoint, _status, _size, _stream = self.BULK_HEADER.unpack_from(body)
 
         if endpoint & DIRECTION_IN:
             self.pending_reads.append(packet_id)
             return
 
-        self.printer.write(body[self.BULK_HEADER.size :])
-        self.send_bulk(endpoint, RedirStatus.SUCCESS, packet_id, size=size)
+        self.pending_writes.append((packet_id, body[self.BULK_HEADER.size :]))
+        self.accept_writes()
+
+    def accept_writes(self) -> None:
+        """Pass print data on for as long as the printer accepts it."""
+        while self.pending_writes and self.printer.accepts_data:
+            packet_id, data = self.pending_writes.pop(0)
+            self.printer.write(data)
+            self.send_bulk(OUT_ENDPOINT, RedirStatus.SUCCESS, packet_id, size=len(data))
 
     def on_control(self, body: bytes, packet_id: int) -> None:
         """Answer a control request."""
         endpoint, request, request_type, _status, value, index, length = self.CONTROL_HEADER.unpack_from(body)
+        soft_reset = 2
         status = RedirStatus.SUCCESS
         data = b""
+
+        is_class_request = request_type & (DIRECTION_IN | REQUEST_TYPE_MASK) == CLASS_REQUEST
+
+        if is_class_request and request == soft_reset:
+            self.printer.reset()
+            self.accept_writes()
+
         size = len(body) - self.CONTROL_HEADER.size
 
         if request_type & DIRECTION_IN:
@@ -356,11 +424,12 @@ class UsbDevice:
 def main() -> None:
     """Wait for QEMU to connect and act as its printer."""
     port, output_file = int(sys.argv[1]), Path(sys.argv[2])
+    fault = Fault(sys.argv[3]) if sys.argv[3:] else Fault.NONE
 
     with socket.create_server(("127.0.0.1", port)) as server:
         connection, _address = server.accept()
 
-    UsbDevice(connection, Printer(output_file)).run()
+    UsbDevice(connection, Printer(output_file, fault)).run()
 
 
 if __name__ == "__main__":

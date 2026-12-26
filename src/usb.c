@@ -1,6 +1,8 @@
 #include "usb.h"
 
 #include <setupapi.h>
+#include <winioctl.h>
+
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +13,15 @@
 #define DEVICE_PATH_SIZE 1024
 #define FILE_CHUNK_SIZE 16384
 #define RETRY_DELAY_MS 200
+#define PATIENCE_MS 30000
+#define SEND_TIMEOUT_MS 20000
+#define RESET_DELAY_MS 1000
+
+/* Exists for as long as a file is being sent, so that the maintenance menu does not get in between. */
+#define SENDING_MUTEX "Global\\Epson480Sending"
+
+/* IOCTL_USBPRINT_SOFT_RESET, which the MinGW headers lack. */
+#define USB_PRINTER_SOFT_RESET CTL_CODE(FILE_DEVICE_UNKNOWN, 16, METHOD_BUFFERED, FILE_ANY_ACCESS)
 
 /* GUID_DEVINTERFACE_USBPRINT, which the MinGW headers lack. */
 static const GUID USB_PRINTER_INTERFACE = {
@@ -126,7 +137,7 @@ int usb_read(HANDLE printer, void *buffer, DWORD size, DWORD timeout_ms)
     return finish_transfer(printer, &transfer, timeout_ms);
 }
 
-static int write_once(HANDLE printer, const void *data, DWORD size)
+static int write_once(HANDLE printer, const void *data, DWORD size, DWORD timeout_ms)
 {
     OVERLAPPED transfer = {.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL)};
 
@@ -134,15 +145,23 @@ static int write_once(HANDLE printer, const void *data, DWORD size)
         return -1;
     }
 
-    return finish_transfer(printer, &transfer, INFINITE);
+    return finish_transfer(printer, &transfer, timeout_ms);
 }
 
-bool usb_write(HANDLE printer, const void *data, DWORD size)
+bool usb_write(HANDLE printer, const void *data, DWORD size, DWORD timeout_ms)
 {
     const uint8_t *remaining = data;
+    ULONGLONG start = GetTickCount64();
 
     while (size > 0) {
-        int written = write_once(printer, remaining, size);
+        ULONGLONG elapsed = GetTickCount64() - start;
+
+        if (elapsed >= timeout_ms) {
+            SetLastError(ERROR_TIMEOUT);
+            return false;
+        }
+
+        int written = write_once(printer, remaining, size, timeout_ms - (DWORD)elapsed);
 
         if (written < 0) {
             return false;
@@ -159,6 +178,19 @@ bool usb_write(HANDLE printer, const void *data, DWORD size)
     return true;
 }
 
+void usb_soft_reset(HANDLE printer)
+{
+    OVERLAPPED request = {.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL)};
+    BOOL finished = DeviceIoControl(printer, USB_PRINTER_SOFT_RESET, NULL, 0, NULL, 0, NULL, &request);
+
+    if (transfer_started(finished, &request)) {
+        finish_transfer(printer, &request, RESET_DELAY_MS);
+    }
+
+    log_message("soft reset (error %lu)", GetLastError());
+    Sleep(RESET_DELAY_MS);
+}
+
 bool usb_send(const void *data, DWORD size)
 {
     HANDLE printer = usb_open_printer();
@@ -167,10 +199,45 @@ bool usb_send(const void *data, DWORD size)
         return false;
     }
 
-    bool sent = usb_write(printer, data, size);
+    bool sent = usb_write(printer, data, size, SEND_TIMEOUT_MS);
+
+    if (!sent) {
+        log_message("USB write failed (error %lu), trying again", GetLastError());
+        usb_soft_reset(printer);
+        sent = usb_write(printer, data, size, SEND_TIMEOUT_MS);
+    }
+
     CloseHandle(printer);
 
     return sent;
+}
+
+/* Writes without giving up, but logs it when the printer accepts nothing for a while. */
+static bool write_patiently(HANDLE printer, const char *data, DWORD size)
+{
+    bool complained = false;
+
+    while (size > 0) {
+        int written = write_once(printer, data, size, PATIENCE_MS);
+
+        if (written < 0) {
+            return false;
+        }
+
+        if (written == 0 && !complained) {
+            log_message("the printer accepts no data (empty cartridge, no paper?), waiting");
+            complained = true;
+        }
+
+        if (written == 0) {
+            Sleep(RETRY_DELAY_MS);
+        }
+
+        data += written;
+        size -= (DWORD)written;
+    }
+
+    return true;
 }
 
 /* Copies an open file to an open printer. */
@@ -180,7 +247,7 @@ static bool copy_to_printer(FILE *file, HANDLE printer)
     size_t size;
 
     while ((size = fread(chunk, 1, sizeof(chunk), file)) > 0) {
-        if (!usb_write(printer, chunk, (DWORD)size)) {
+        if (!write_patiently(printer, chunk, (DWORD)size)) {
             log_message("USB write failed (error %lu)", GetLastError());
             return false;
         }
@@ -204,11 +271,28 @@ bool usb_send_file(const char *path)
     if (printer == INVALID_HANDLE_VALUE) {
         log_message("cannot open printer (error %lu)", GetLastError());
     } else {
+        HANDLE sending = CreateMutexA(NULL, FALSE, SENDING_MUTEX);
+
         sent = copy_to_printer(file, printer);
         CloseHandle(printer);
+        CloseHandle(sending);
     }
 
     fclose(file);
 
     return sent;
+}
+
+/* The service runs under another account, so being denied access also proves that the mutex exists. */
+bool usb_is_sending_file(void)
+{
+    HANDLE sending = OpenMutexA(SYNCHRONIZE, FALSE, SENDING_MUTEX);
+
+    if (!sending) {
+        return GetLastError() == ERROR_ACCESS_DENIED;
+    }
+
+    CloseHandle(sending);
+
+    return true;
 }

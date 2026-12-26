@@ -10,6 +10,7 @@ naplo.txt => log.txt
 feladat.xml => task.xml
 proba. => test.
 karbantartás => maintenance
+karbantartas => maintenance
 
 # Installers
 Epson Stylus COLOR 480SXU telepítése 64 bites Windows 10 és 11 alá. => Installs the Epson Stylus COLOR 480SXU on 64-bit Windows 10 and 11.
@@ -44,8 +45,11 @@ Kilépés => Exit
 Választás: => Choice:
 Elküldve. Ha a mintában hézag van, jöhet a fejtisztítás. => Sent. If the pattern has gaps, clean the heads.
 Elküldve. Várj, amíg a lámpa nem villog, aztán fúvókateszt. => Sent. Wait until the light stops blinking, then print a nozzle check.
-Nem érem el a nyomtatót. Be van kapcsolva és csatlakoztatva? => Cannot reach the printer. Is it turned on and connected?
-Nem tudok beszélni a nyomtatóval. Be van kapcsolva? Nem nyomtat éppen? => Cannot talk to the printer. Is it turned on? Is it printing right now?
+Küldés (legfeljebb egy perc)... => Sending (one minute at most)...
+A nyomtató nem fogad adatot. Csatlakoztatva van? Kapcsold ki-be, és próbáld újra. => The printer does not accept data. Is it connected? Turn it off and on, then try again.
+Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron: kapcsold ki-be, és próbáld újra. => A page is still waiting for the printer. If it is not printing, a cartridge may be empty: turn the printer off and on, then try again.
+Kapcsolódás a nyomtatóhoz (legfeljebb egy perc)... => Connecting to the printer (one minute at most)...
+A nyomtató nem válaszol. Kapcsold ki, várj 10 másodpercet, kapcsold be, és próbáld újra. => The printer does not answer. Turn it off, wait 10 seconds, turn it on and try again.
 
 # Printer status
 "Fekete" => "Black"

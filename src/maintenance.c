@@ -2,16 +2,21 @@
 
 #include <windows.h>
 
+#include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "cartridge.h"
 #include "d4.h"
+#include "log.h"
 #include "status.h"
 #include "usb.h"
 
 /* Hungarian console text. The build stores it in this code page, as Windows 7 consoles lack UTF-8. */
 #define HUNGARIAN_CODE_PAGE 852
 #define ANSWER_SIZE 16
+
+#define LOG_NAME "epson480-karbantartas.txt"
 
 /* Epson "remote" commands: two letters, a little-endian length and the arguments. */
 #define REMOTE_START "\033@\033(R\010\0\0REMOTE1"
@@ -27,12 +32,35 @@ static const char CLEAN_HEADS_JOB[] = D4_LEAVE_PACKET_MODE REMOTE_START CLEAN_HE
 static const char NOZZLE_CHECK_JOB[] =
     D4_LEAVE_PACKET_MODE REMOTE_START PRINT_VERSION PRINT_NOZZLE_CHECK REMOTE_END EJECT_PAGE;
 
+static void open_log(void)
+{
+    char path[MAX_PATH + sizeof(LOG_NAME)];
+
+    GetTempPathA(MAX_PATH, path);
+    strcat(path, LOG_NAME);
+    log_open(path);
+}
+
+/* A command in the middle of a page would spoil the page. */
+static bool printer_is_free(void)
+{
+    if (!usb_is_sending_file()) {
+        return true;
+    }
+
+    puts("Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron: kapcsold ki-be, és próbáld újra.");
+
+    return false;
+}
+
 static void show_status(void)
 {
     d4_t d4;
 
+    puts("Kapcsolódás a nyomtatóhoz (legfeljebb egy perc)...");
+
     if (!d4_open(&d4)) {
-        puts("Nem tudok beszélni a nyomtatóval. Be van kapcsolva? Nem nyomtat éppen?");
+        puts("A nyomtató nem válaszol. Kapcsold ki, várj 10 másodpercet, kapcsold be, és próbáld újra.");
         return;
     }
 
@@ -43,9 +71,11 @@ static void show_status(void)
 
 static void send_job(const char *job, size_t size, const char *success_text)
 {
+    puts("Küldés (legfeljebb egy perc)...");
+
     bool sent = usb_send(job, (DWORD)size);
 
-    puts(sent ? success_text : "Nem érem el a nyomtatót. Be van kapcsolva és csatlakoztatva?");
+    puts(sent ? success_text : "A nyomtató nem fogad adatot. Csatlakoztatva van? Kapcsold ki-be, és próbáld újra.");
 }
 
 /* Shows the choices and returns the one the user typed, or '0' at the end of the input. */
@@ -68,9 +98,16 @@ static char ask_choice(void)
 void maintenance_menu(void)
 {
     SetConsoleOutputCP(HUNGARIAN_CODE_PAGE);
+    open_log();
 
     for (;;) {
-        switch (ask_choice()) {
+        char choice = ask_choice();
+
+        if (choice != '0' && !printer_is_free()) {
+            continue;
+        }
+
+        switch (choice) {
         case '0':
             return;
         case '1':
