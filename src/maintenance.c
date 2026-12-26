@@ -7,15 +7,16 @@
 #include <string.h>
 
 #include "cartridge.h"
+#include "console.h"
 #include "d4.h"
 #include "log.h"
 #include "status.h"
 #include "usb.h"
+#include "version.h"
 
 /* Hungarian console text. The build stores it in this code page, as Windows 7 consoles lack UTF-8. */
 #define HUNGARIAN_CODE_PAGE 852
-#define ANSWER_SIZE 16
-
+#define TURN_TIMEOUT_MS 2000
 #define LOG_NAME "epson480-karbantartas.txt"
 
 /* Epson "remote" commands: two letters, a little-endian length and the arguments. */
@@ -39,18 +40,7 @@ static void open_log(void)
     GetTempPathA(MAX_PATH, path);
     strcat(path, LOG_NAME);
     log_open(path);
-}
-
-/* A command in the middle of a page would spoil the page. */
-static bool printer_is_free(void)
-{
-    if (!usb_is_sending_file()) {
-        return true;
-    }
-
-    puts("Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron: kapcsold ki-be, és próbáld újra.");
-
-    return false;
+    log_message("maintenance menu, version " VERSION);
 }
 
 static void show_status(void)
@@ -60,13 +50,14 @@ static void show_status(void)
     puts("Kapcsolódás a nyomtatóhoz (legfeljebb egy perc)...");
 
     if (!d4_open(&d4)) {
-        puts("A nyomtató nem válaszol. Kapcsold ki, várj 10 másodpercet, kapcsold be, és próbáld újra.");
+        puts("A nyomtató nem válaszol.");
+        puts(CONSOLE_RESTART_PRINTER);
         return;
     }
 
-    int state = status_read(&d4, true);
+    status_t status = status_read(&d4, true);
     d4_close(&d4);
-    puts(status_describe(state));
+    puts(status_describe(status));
 }
 
 static void send_job(const char *job, size_t size, const char *success_text)
@@ -75,26 +66,48 @@ static void send_job(const char *job, size_t size, const char *success_text)
 
     bool sent = usb_send(job, (DWORD)size);
 
-    puts(sent ? success_text : "A nyomtató nem fogad adatot. Csatlakoztatva van? Kapcsold ki-be, és próbáld újra.");
+    if (sent) {
+        puts(success_text);
+    } else {
+        puts("A nyomtató nem fogad adatot. Csatlakoztatva van? Nem üres egy patron?");
+        puts(CONSOLE_RESTART_PRINTER);
+    }
 }
 
-/* Shows the choices and returns the one the user typed, or '0' at the end of the input. */
+/* Shows the choices and returns the one the user made. */
 static char ask_choice(void)
 {
-    char answer[ANSWER_SIZE];
-
-    puts("\nEpson Stylus COLOR 480SXU - karbantartás\n"
+    puts("\nEpson Stylus COLOR 480SXU - karbantartás (" VERSION ")\n"
          "  1  Állapot és tintaszint\n"
          "  2  Fúvókateszt (tegyél be papírt)\n"
          "  3  Fejtisztítás (tintát fogyaszt)\n"
          "  4  Patroncsere\n"
          "  0  Kilépés");
-    printf("Választás: ");
-    fflush(stdout);
 
-    return fgets(answer, sizeof(answer), stdin) ? answer[0] : '0';
+    return console_ask("Választás:");
 }
 
+static void run_choice(char choice)
+{
+    switch (choice) {
+    case '1':
+        show_status();
+        break;
+    case '2':
+        send_job(NOZZLE_CHECK_JOB, sizeof(NOZZLE_CHECK_JOB) - 1,
+                 "Elküldve. Ha a mintában hézag van, jöhet a fejtisztítás.");
+        break;
+    case '3':
+        send_job(CLEAN_HEADS_JOB, sizeof(CLEAN_HEADS_JOB) - 1,
+                 "Elküldve. Várj, amíg a nyomtató elhallgat, aztán fúvókateszt.");
+        break;
+    case '4':
+        cartridge_exchange();
+        break;
+    }
+}
+
+/* Every choice waits for its turn, because a command in the middle of a page would spoil the page. */
 void maintenance_menu(void)
 {
     SetConsoleOutputCP(HUNGARIAN_CODE_PAGE);
@@ -103,27 +116,17 @@ void maintenance_menu(void)
     for (;;) {
         char choice = ask_choice();
 
-        if (choice != '0' && !printer_is_free()) {
+        if (choice == '0' || choice == END_OF_INPUT) {
+            return;
+        }
+
+        if (!usb_take_turn(TURN_TIMEOUT_MS)) {
+            puts("Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron.");
+            puts(CONSOLE_RESTART_PRINTER);
             continue;
         }
 
-        switch (choice) {
-        case '0':
-            return;
-        case '1':
-            show_status();
-            break;
-        case '2':
-            send_job(NOZZLE_CHECK_JOB, sizeof(NOZZLE_CHECK_JOB) - 1,
-                     "Elküldve. Ha a mintában hézag van, jöhet a fejtisztítás.");
-            break;
-        case '3':
-            send_job(CLEAN_HEADS_JOB, sizeof(CLEAN_HEADS_JOB) - 1,
-                     "Elküldve. Várj, amíg a lámpa nem villog, aztán fúvókateszt.");
-            break;
-        case '4':
-            cartridge_exchange();
-            break;
-        }
+        run_choice(choice);
+        usb_end_turn();
     }
 }

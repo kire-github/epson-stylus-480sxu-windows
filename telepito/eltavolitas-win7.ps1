@@ -15,8 +15,10 @@ $TaskName = 'Epson480'
 $PortName = 'EPSON480'
 $MaxPortAttempts = 10
 
-# The restart releases the port when a program still has the printer open.
-if (Get-WmiObject -Class Win32_Printer -Filter "Name='$PrinterName'") {
+# Waiting pages would keep the printer in place. The restart releases the port when a program still has it open.
+$printer = Get-WmiObject -Class Win32_Printer -Filter "Name='$PrinterName'"
+if ($printer) {
+    $printer.CancelAllJobs() | Out-Null
     rundll32 printui.dll,PrintUIEntry /dl /n $PrinterName /q | Out-Null
     Restart-Service -Name Spooler -Force
 }

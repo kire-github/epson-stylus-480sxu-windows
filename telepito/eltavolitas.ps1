@@ -15,8 +15,9 @@ $TaskName = 'Epson480'
 $PortName = 'EPSON480'
 $MaxPortAttempts = 10
 
-# The restart releases the port when a program still has the printer open.
+# Waiting pages would keep the printer in place. The restart releases the port when a program still has it open.
 if (Get-Printer -Name $PrinterName -ErrorAction SilentlyContinue) {
+    Get-PrintJob -PrinterName $PrinterName | Remove-PrintJob
     Remove-Printer -Name $PrinterName
     Restart-Service -Name Spooler -Force
 }

@@ -44,12 +44,13 @@ Patroncsere => Cartridge exchange
 Kilépés => Exit
 Választás: => Choice:
 Elküldve. Ha a mintában hézag van, jöhet a fejtisztítás. => Sent. If the pattern has gaps, clean the heads.
-Elküldve. Várj, amíg a lámpa nem villog, aztán fúvókateszt. => Sent. Wait until the light stops blinking, then print a nozzle check.
+Elküldve. Várj, amíg a nyomtató elhallgat, aztán fúvókateszt. => Sent. Wait until the printer is quiet, then print a nozzle check.
 Küldés (legfeljebb egy perc)... => Sending (one minute at most)...
-A nyomtató nem fogad adatot. Csatlakoztatva van? Kapcsold ki-be, és próbáld újra. => The printer does not accept data. Is it connected? Turn it off and on, then try again.
-Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron: kapcsold ki-be, és próbáld újra. => A page is still waiting for the printer. If it is not printing, a cartridge may be empty: turn the printer off and on, then try again.
+A nyomtató nem fogad adatot. Csatlakoztatva van? Nem üres egy patron? => The printer does not accept data. Is it connected? Is a cartridge empty?
+Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron. => A page is still waiting for the printer. If it is not printing, a cartridge may be empty.
 Kapcsolódás a nyomtatóhoz (legfeljebb egy perc)... => Connecting to the printer (one minute at most)...
-A nyomtató nem válaszol. Kapcsold ki, várj 10 másodpercet, kapcsold be, és próbáld újra. => The printer does not answer. Turn it off, wait 10 seconds, turn it on and try again.
+A nyomtató nem válaszol. => The printer does not answer.
+Húzd ki a tápkábelét, 10 másodperc múlva dugd vissza, és próbáld újra. => Unplug its power cord, plug it back in after 10 seconds and try again.
 
 # Printer status
 "Fekete" => "Black"
@@ -58,21 +59,32 @@ A nyomtató nem válaszol. Kapcsold ki, várj 10 másodpercet, kapcsold be, és 
 "Sárga" => "Yellow"
 "Tinta" => "Ink"
 A nyomtató készen áll. => The printer is ready.
+Kifogyott egy tintapatron. Cseréld ki a 4-es menüponttal. => A cartridge is empty. Replace it with option 4.
+Nincs papír a nyomtatóban. => There is no paper in the printer.
+Elakadt a papír a nyomtatóban. => Paper is stuck in the printer.
 A nyomtató hibát jelez (papír, patron?). => The printer reports an error (paper, cartridge?).
 A nyomtató nem adott állapotot. => The printer did not report its status.
 A nyomtató dolgozik. => The printer is busy.
 
 # Cartridge exchange
-(i/n) => (y/n)
+(i/n): => (y/n):
 'i' => 'y'
 'I' => 'Y'
-Csak új patronnal kezdj bele. Folytatod? => Only start this if you have a new cartridge. Continue?
-Nem tudok beszélni a nyomtatóval. Kapcsold ki-be, majd próbáld újra. => Cannot talk to the printer. Turn it off and on, then try again.
+Melyik patront cseréled? Csak új patronnal kezdj bele. => Which cartridge are you replacing? Only start this if you have a new one.
+  1  Fekete =>   1  Black
+  2  Színes =>   2  Colour
+  0  Mégsem =>   0  Cancel
+Nem tudok beszélni a nyomtatóval. => Cannot talk to the printer.
 A nyomtató most nem engedi a patroncserét (talán még dolgozik). => The printer does not allow a cartridge exchange now (it may still be busy).
 A patrontartó a cserehelyre mozog, várj... => The cartridge holder is moving to the exchange position, please wait...
 A patrontartó nem jelezte, hogy a helyén van. Ne erőltesd kézzel! => The cartridge holder did not report that it is in position. Do not force it by hand!
-Cseréld ki a patront és zárd le a fedelet. Kicserélted? => Replace the cartridge and close its cover. Have you replaced it?
-Tintafeltöltés. NE kapcsold ki a nyomtatót... => Filling the ink system. Do NOT turn off the printer...
+Most cseréld ki a patront: => Now replace the cartridge:
+Nyisd fel a patron rögzítőjét, és vedd ki a régit. => Open the clamp of the cartridge and take out the old one.
+Húzd le a SÁRGA szalagot az új patron tetejéről. => Pull the YELLOW tape off the top of the new cartridge.
+Az alján lévő átlátszó fóliát hagyd rajta. => Leave the clear seal on its underside in place.
+Tedd be az újat, és nyomd le teljesen a rögzítőt. => Insert the new one and press the clamp down completely.
+Kicserélted? => Have you replaced it?
+Tintafeltöltés, néhány perc. NE húzd ki a nyomtatót... => Filling the ink system, a few minutes. Do NOT unplug the printer...
 A nyomtató nem igazolta vissza a feltöltést. => The printer did not confirm the filling.
 "Kész." => "Done."
-A nyomtató még dolgozik; várd meg, amíg a lámpa nem villog. => The printer is still busy; wait until the light stops blinking.
+A nyomtató még dolgozik; ne húzd ki, amíg el nem hallgat. => The printer is still busy; do not unplug it until it is quiet.

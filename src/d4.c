@@ -13,6 +13,9 @@
 #define REPLY_FLAG 0x80
 #define MAX_COMMAND_PACKET 64
 #define CHANNEL_ALREADY_OPEN 6
+#define COMMAND_LENGTH 2
+#define STATUS_MARK "@BDC ST"
+#define STATUS_MARK_LENGTH 7
 
 /* Turns off the status messages that the printer sends by itself once it has been asked for its status. */
 #define STOP_STATUS_MESSAGES "\033@\033(R\010\0\0REMOTE1ST\2\0\0\0\033\0\0\0"
@@ -346,27 +349,55 @@ static bool obtain_credit(d4_t *d4)
     return false;
 }
 
-/* The printer gets its permission to answer before the question, or the answer may get lost. */
+static bool give_credit(d4_t *d4)
+{
+    const uint8_t one_credit[] = {d4->channel, d4->channel, 0, 1};
+    uint8_t reply[D4_MAX_PACKET];
+
+    return run_command(d4, COMMAND_GIVE_CREDIT, one_credit, sizeof(one_credit), reply) > 0;
+}
+
+/* An answer starts with the letters of the command, except for the binary status format. */
+static bool is_answer_to(const char *command, const uint8_t *answer, int length)
+{
+    if (length >= COMMAND_LENGTH && !memcmp(answer, command, COMMAND_LENGTH)) {
+        return true;
+    }
+
+    return !strcmp(command, D4_ASK_STATUS) && length >= STATUS_MARK_LENGTH &&
+           !memcmp(answer, STATUS_MARK, STATUS_MARK_LENGTH);
+}
+
+/*
+ * The printer gets its permission to answer before the question, or the answer may get lost.
+ * A status message that it sends in between uses up that permission, so it needs another one.
+ */
 int d4_ask(d4_t *d4, const char *command, uint8_t argument, uint8_t reply[D4_REPLY_SIZE])
 {
     const uint8_t packet[] = {d4->channel, d4->channel, 0, 11, 0, 1, command[0], command[1], 1, 0, argument};
-    const uint8_t one_credit[] = {d4->channel, d4->channel, 0, 1};
     int length;
 
     set_deadline(d4, ASK_DEADLINE_MS);
 
-    if (!obtain_credit(d4) || !run_command(d4, COMMAND_GIVE_CREDIT, one_credit, sizeof(one_credit), reply) ||
-        !write_bytes(d4, packet, sizeof(packet))) {
+    if (!obtain_credit(d4) || !give_credit(d4) || !write_bytes(d4, packet, sizeof(packet))) {
         return 0;
     }
 
     while ((length = receive_packet(d4, reply, REPLY_TIMEOUT_MS)) > 0) {
-        if (reply[0] == d4->channel) {
-            length -= HEADER_SIZE;
-            memmove(reply, reply + HEADER_SIZE, length);
-            reply[length] = '\0';
+        if (reply[0] != d4->channel) {
+            continue;
+        }
 
+        length -= HEADER_SIZE;
+        memmove(reply, reply + HEADER_SIZE, length);
+        reply[length] = '\0';
+
+        if (is_answer_to(command, reply, length)) {
             return length;
+        }
+
+        if (!give_credit(d4)) {
+            return 0;
         }
     }
 

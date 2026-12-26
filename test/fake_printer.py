@@ -7,6 +7,8 @@ FAULT makes the printer misbehave after its first two-way conversation:
   chatty    it keeps sending status messages until it is told to stop
   stuck     it accepts no more data until it gets a USB soft reset
   dead      it accepts no more data at all
+or from the start:
+  empty     the black cartridge is empty: it talks, but accepts no pages until the cartridge is exchanged
 
 Print data is appended to OUTPUT_FILE; the two-way (IEEE 1284.4, "D4") conversation is shown on stdout.
 """
@@ -87,6 +89,7 @@ class Fault(StrEnum):
     CHATTY = "chatty"
     STUCK = "stuck"
     DEAD = "dead"
+    EMPTY = "empty"
 
 
 class Printer:
@@ -97,6 +100,8 @@ class Printer:
     LEAVE_MARK = b"@EJL     "
     STOP_STATUS = b"ST\2\0\0\0"
     STATUS_INTERVAL = 0.05
+    SMALL_WRITE = 1024
+    FILL_INK = 0x80
 
     def __init__(self, output_file: Path, fault: Fault) -> None:
         """Start in normal mode. A reply is held until the host gives credit, then waits to be read."""
@@ -109,6 +114,11 @@ class Printer:
         self.fault = fault
         self.accepts_data = True
         self.is_chatting = False
+
+    def accepts(self, data: bytes) -> bool:
+        """Tell whether there is room for the data. Even an empty printer has room for a short command."""
+        is_page = not self.in_packet_mode and len(data) > self.SMALL_WRITE and any(data)
+        return self.accepts_data and not (is_page and self.fault == Fault.EMPTY)
 
     def write(self, data: bytes) -> None:
         """Accept data from the host."""
@@ -200,6 +210,9 @@ class Printer:
         """Prepare the answer to a two-letter command, to be sent once there is credit."""
         print("D4 command", name.decode(), hex(argument), flush=True)
 
+        if name == b"xi" and argument == self.FILL_INK and self.fault == Fault.EMPTY:
+            self.fault = Fault.NONE
+
         if name == b"st":
             text = self.status()
         elif name == b"cx":
@@ -210,12 +223,14 @@ class Printer:
 
         self.held_reply = struct.pack(">BBHBB", D4_CHANNEL, D4_CHANNEL, D4_HEADER_SIZE + len(text), 0, 1) + text
 
-    @staticmethod
-    def status() -> bytes:
-        """Report a ready printer with 70, 55, 44 and 33 percent of ink."""
-        state_field = bytes([0x01, 1, 4])
-        ink_field = bytes([0x0F, 13, 3, 0, 0, 70, 1, 1, 55, 2, 2, 44, 3, 3, 33])
-        fields = state_field + ink_field
+    def status(self) -> bytes:
+        """Report 70, 55, 44 and 33 percent of ink, and a printer that is ready unless its black is empty."""
+        ready, error = 4, 0
+        state, black = (error, 0) if self.fault == Fault.EMPTY else (ready, 70)
+        state_field = bytes([0x01, 1, state])
+        ink_field = bytes([0x0F, 13, 3, 0, 0, black, 3, 1, 55, 4, 2, 44, 5, 3, 33])
+        ink_out = bytes([0x02, 1, 5]) if state == error else b""
+        fields = state_field + ink_out + ink_field
 
         return b"@BDC ST2\r\n" + struct.pack("<H", len(fields)) + fields
 
@@ -352,7 +367,7 @@ class UsbDevice:
 
     def accept_writes(self) -> None:
         """Pass print data on for as long as the printer accepts it."""
-        while self.pending_writes and self.printer.accepts_data:
+        while self.pending_writes and self.printer.accepts(self.pending_writes[0][1]):
             packet_id, data = self.pending_writes.pop(0)
             self.printer.write(data)
             self.send_bulk(OUT_ENDPOINT, RedirStatus.SUCCESS, packet_id, size=len(data))

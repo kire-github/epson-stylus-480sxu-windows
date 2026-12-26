@@ -8,6 +8,8 @@
 #include <stdint.h>
 
 #define D4_MAX_PACKET 4096
+#define D4_ASK_STATUS "st"
+
 /* Room for the longest reply and a closing zero. */
 #define D4_REPLY_SIZE (D4_MAX_PACKET + 1)
 

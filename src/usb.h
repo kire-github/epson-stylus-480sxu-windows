@@ -28,7 +28,10 @@ bool usb_send(const void *data, DWORD size);
 /* Sends a whole file, however long that takes: a printer without paper stops accepting data. */
 bool usb_send_file(const char *path);
 
-/* Tells whether any process is sending a file at this moment. */
-bool usb_is_sending_file(void);
+/* Waits until no other process uses the printer. Returns false if that takes too long. */
+bool usb_take_turn(DWORD timeout_ms);
+
+/* Lets other processes use the printer again. */
+void usb_end_turn(void);
 
 #endif

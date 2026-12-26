@@ -2,7 +2,7 @@ EPSON STYLUS COLOR 480SXU - 64 BITES WINDOWS 7 (SP1), 10 ÉS 11
 
 TELEPÍTÉS
 1. Csomagold ki a teljes ZIP fájlt egy mappába (ne a ZIP-ből indítsd).
-2. Dugd be a nyomtató USB-kábelét, és kapcsold be a nyomtatót.
+2. Dugd be a nyomtató USB-kábelét, és a tápkábelét is.
 3. Kattints duplán a Telepites.cmd fájlra, és engedélyezd a rendszergazdai kérést.
    Ha a Windows figyelmeztet ("A Windows megvédte a számítógépet"):
    További információ > Futtatás mindenképpen. A program nincs aláírva.
@@ -17,8 +17,10 @@ Start menü > Epson 480 karbantartás
   4  Patroncsere (csak új patronnal kezdd el, és kövesd az utasításokat)
 
 HA NEM NYOMTAT
-- Kapcsold ki-be a nyomtatót, és várj fél percet. Amíg a nyomtató nincs
-  bekapcsolva, a munka a Windows nyomtatási sorában várakozik.
+- Üres vagy hiányzó patronnal a nyomtató egyáltalán nem nyomtat, a másik
+  színnel sem. A tintaszintet a karbantartás 1-es pontja mutatja.
+- Húzd ki a nyomtató tápkábelét, 10 másodperc múlva dugd vissza, és várj fél
+  percet. Amíg nincs áram alatt, a munka a Windows nyomtatási sorában várakozik.
 - Nézd meg a naplót: C:\ProgramData\Epson480\naplo.txt
   "printer ready"    = a program látja a nyomtatót
   "sent to printer"  = az oldal elment a nyomtatónak

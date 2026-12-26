@@ -20,6 +20,11 @@ void log_open(const char *path)
         GetFileAttributesExA(path, GetFileExInfoStandard, &attributes) && attributes.nFileSizeLow > MAX_LOG_BYTES;
 
     log_file = fopen(path, is_large ? "w" : "a");
+
+    if (!log_file) {
+        log_file = fopen("NUL", "w");
+    }
+
     snprintf(ghostscript_path, sizeof(ghostscript_path), "%s" GHOSTSCRIPT_SUFFIX, path);
 }
 

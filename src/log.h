@@ -2,7 +2,7 @@
 #ifndef LOG_H
 #define LOG_H
 
-/* Opens the log file, starting afresh once it has grown large. */
+/* Opens the log file, starting afresh once it has grown large. Without access to it, nothing is logged. */
 void log_open(const char *path);
 
 /* Writes one line, formatted like printf. */

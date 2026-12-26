@@ -8,6 +8,7 @@
 
 #include "log.h"
 #include "usb.h"
+#include "version.h"
 
 #define SERVICE_PORT 9148
 #define POLL_SECONDS 2
@@ -163,7 +164,7 @@ void service_run(const char *program_folder, const print_settings_t *settings)
     GetTempPathA(sizeof(temp_folder), temp_folder);
     snprintf(postscript_path, sizeof(postscript_path), "%sepson480.ps", temp_folder);
     snprintf(printer_data_path, sizeof(printer_data_path), "%sepson480.prn", temp_folder);
-    log_message("started, temp folder %s", temp_folder);
+    log_message("started, version " VERSION ", temp folder %s", temp_folder);
 
     for (;;) {
         if (!update_listener(&listener)) {

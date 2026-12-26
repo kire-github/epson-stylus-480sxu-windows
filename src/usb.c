@@ -1,5 +1,6 @@
 #include "usb.h"
 
+#include <sddl.h>
 #include <setupapi.h>
 #include <winioctl.h>
 
@@ -17,8 +18,11 @@
 #define SEND_TIMEOUT_MS 20000
 #define RESET_DELAY_MS 1000
 
-/* Exists for as long as a file is being sent, so that the maintenance menu does not get in between. */
-#define SENDING_MUTEX "Global\\Epson480Sending"
+/* Held by whoever uses the printer: the service for a page, or the maintenance menu for a command. */
+#define PRINTER_MUTEX "Global\\Epson480Printer"
+
+/* Access for everyone, because the service and the user have different accounts. */
+#define ACCESS_FOR_EVERYONE "D:(A;;GA;;;WD)"
 
 /* IOCTL_USBPRINT_SOFT_RESET, which the MinGW headers lack. */
 #define USB_PRINTER_SOFT_RESET CTL_CODE(FILE_DEVICE_UNKNOWN, 16, METHOD_BUFFERED, FILE_ANY_ACCESS)
@@ -26,6 +30,8 @@
 /* GUID_DEVINTERFACE_USBPRINT, which the MinGW headers lack. */
 static const GUID USB_PRINTER_INTERFACE = {
     0x28d78fad, 0x5a12, 0x11d1, {0xae, 0x5b, 0x00, 0x00, 0xf8, 0x03, 0xa8, 0xc2}};
+
+static HANDLE printer_mutex;
 
 /* Stores the path of one device if it is an Epson printer. */
 static bool read_epson_path(HDEVINFO devices, SP_DEVICE_INTERFACE_DATA *device, char *path, size_t path_size)
@@ -212,21 +218,27 @@ bool usb_send(const void *data, DWORD size)
     return sent;
 }
 
-/* Writes without giving up, but logs it when the printer accepts nothing for a while. */
+/*
+ * Writes without a time limit, because a printer without paper or ink accepts nothing until that is solved.
+ * The transfer is never cancelled and repeated: that could lose or repeat a piece of the page.
+ */
 static bool write_patiently(HANDLE printer, const char *data, DWORD size)
 {
-    bool complained = false;
-
     while (size > 0) {
-        int written = write_once(printer, data, size, PATIENCE_MS);
+        OVERLAPPED transfer = {.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL)};
 
-        if (written < 0) {
+        if (!transfer_started(WriteFile(printer, data, size, NULL, &transfer), &transfer)) {
             return false;
         }
 
-        if (written == 0 && !complained) {
+        if (WaitForSingleObject(transfer.hEvent, PATIENCE_MS) == WAIT_TIMEOUT) {
             log_message("the printer accepts no data (empty cartridge, no paper?), waiting");
-            complained = true;
+        }
+
+        int written = finish_transfer(printer, &transfer, INFINITE);
+
+        if (written < 0) {
+            return false;
         }
 
         if (written == 0) {
@@ -265,34 +277,52 @@ bool usb_send_file(const char *path)
         return false;
     }
 
+    if (!usb_take_turn(0)) {
+        log_message("waiting for the maintenance menu");
+        usb_take_turn(INFINITE);
+    }
+
     HANDLE printer = usb_open_printer();
     bool sent = false;
 
     if (printer == INVALID_HANDLE_VALUE) {
         log_message("cannot open printer (error %lu)", GetLastError());
     } else {
-        HANDLE sending = CreateMutexA(NULL, FALSE, SENDING_MUTEX);
-
         sent = copy_to_printer(file, printer);
         CloseHandle(printer);
-        CloseHandle(sending);
     }
 
+    usb_end_turn();
     fclose(file);
 
     return sent;
 }
 
-/* The service runs under another account, so being denied access also proves that the mutex exists. */
-bool usb_is_sending_file(void)
+static HANDLE create_printer_mutex(void)
 {
-    HANDLE sending = OpenMutexA(SYNCHRONIZE, FALSE, SENDING_MUTEX);
+    SECURITY_ATTRIBUTES attributes = {.nLength = sizeof(attributes)};
 
-    if (!sending) {
-        return GetLastError() == ERROR_ACCESS_DENIED;
+    ConvertStringSecurityDescriptorToSecurityDescriptorA(ACCESS_FOR_EVERYONE, SDDL_REVISION_1,
+                                                         &attributes.lpSecurityDescriptor, NULL);
+    HANDLE mutex = CreateMutexA(&attributes, FALSE, PRINTER_MUTEX);
+    LocalFree(attributes.lpSecurityDescriptor);
+
+    return mutex;
+}
+
+/* A turn also starts when the previous owner crashed, which Windows reports as an abandoned mutex. */
+bool usb_take_turn(DWORD timeout_ms)
+{
+    if (!printer_mutex) {
+        printer_mutex = create_printer_mutex();
     }
 
-    CloseHandle(sending);
+    DWORD result = WaitForSingleObject(printer_mutex, timeout_ms);
 
-    return true;
+    return result == WAIT_OBJECT_0 || result == WAIT_ABANDONED;
+}
+
+void usb_end_turn(void)
+{
+    ReleaseMutex(printer_mutex);
 }
