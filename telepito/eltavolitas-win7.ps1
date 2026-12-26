@@ -10,6 +10,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 $PrinterName = 'Epson Stylus COLOR 480SXU'
 $ProgramFolder = "$env:ProgramFiles\Epson480"
 $DataFolder = "$env:ProgramData\Epson480"
+$UnfinishedPage = "$env:SystemRoot\ServiceProfiles\LocalService\AppData\Local\Temp\epson480.*"
 $ShortcutPath = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Epson 480 *.lnk"
 $TaskName = 'Epson480'
 $PortName = 'EPSON480'
@@ -41,7 +42,7 @@ cmd /c 'taskkill /f /im epson480.exe /im epson480w.exe >nul 2>&1'
 # The files stay locked for a moment.
 Start-Sleep -Seconds 1
 
-foreach ($path in $ShortcutPath, $ProgramFolder, $DataFolder) {
+foreach ($path in $ShortcutPath, $ProgramFolder, $DataFolder, $UnfinishedPage) {
     if (Test-Path -Path $path) {
         Remove-Item -Path $path -Recurse -Force
     }

@@ -221,8 +221,8 @@ static void show_texts(void)
         break;
     case LINK_STUCK:
         set_text(ID_HEADING, L"A nyomtatás vár");
-        set_text(ID_DETAIL, L"A nyomtató nem fogad adatot. Van benne papír? Nem üres egy patron? "
-                            L"A nyomtató nem nyomtat, ha bármelyik patron üres.");
+        set_text(ID_DETAIL, L"Van benne papír? A nyomtató nem nyomtat, ha bármelyik patron üres. "
+                            L"Csere előtt húzd ki 10 másodpercre a tápkábelét, csere után nyomtass újra.");
         break;
     case LINK_FREE:
         show_free_printer();
