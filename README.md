@@ -21,13 +21,14 @@ nozzle check, cleans the heads, guides a cartridge exchange and sets the print q
 
 ## Test status
 
-With a real 480SXU, v1.2.0 reads the ink levels, prints the nozzle check, cleans the heads and guides a cartridge
-exchange. Not yet confirmed on the real printer: printing a page from Windows, and cancelling a cartridge exchange.
+With a real 480SXU on Windows 11 (x64), v1.2 reads the ink levels, prints the nozzle check, cleans the heads, guides a
+cartridge exchange and prints the Windows test page, in colour. Not yet confirmed on the real printer: cancelling a
+cartridge exchange.
 
 With a simulated USB printer on Windows 11 (ARM), all of that works, as do the four print qualities, both languages,
 installing over an older version and uninstalling. The simulated printer is `test/fake_printer.py`.
 
-v1.2.0 has not been tested on Windows 7. v1.0.0 was, on Windows Server 2008 R2 SP1, which shares its core with it.
+v1.2 has not been tested on Windows 7. v1.0.0 was, on Windows Server 2008 R2 SP1, which shares its core with it.
 
 ## Build
 
