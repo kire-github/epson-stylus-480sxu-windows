@@ -95,8 +95,8 @@ Hézagos => Has gaps
 
 # Window: cartridge exchange
 Melyik patront cseréli? => Which cartridge are you replacing?
-Csak új patronnal kezdj bele, mert a nyomtató ezt a patront tele patronnak számolja majd. => Only start this with a new cartridge, because the printer will count it as full.
-Ha mindkettőt cseréled, csináld egymás után. => To replace both, do one after the other.
+Egyszerre csak egy patront cserélj! => Replace only one cartridge at a time!
+Ha mindkét patront ki szeretnéd cserélni, csináld egyesével, egymás után. => To replace both cartridges, do them one after the other.
 Mégse => Cancel
 A patrontartó a cserehelyre mozog... => Moving the cartridge holder...
 Ez legfeljebb két percig tart. Még ne nyúlj a patronhoz. => This takes two minutes at most. Do not touch the cartridge yet.

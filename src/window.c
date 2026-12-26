@@ -442,8 +442,8 @@ static void start_exchange(void)
 {
     static const question_t NEW_CARTRIDGE = {
         .heading = L"Melyik patront cseréli?",
-        .text = L"Csak új patronnal kezdj bele, mert a nyomtató ezt a patront tele patronnak számolja majd. "
-                L"Ha mindkettőt cseréled, csináld egymás után.",
+        .text = L"Egyszerre csak egy patront cserélj! "
+                L"Ha mindkét patront ki szeretnéd cserélni, csináld egyesével, egymás után.",
         .first = L"Fekete",
         .second = L"Színes",
         .cancel = L"Mégse",
