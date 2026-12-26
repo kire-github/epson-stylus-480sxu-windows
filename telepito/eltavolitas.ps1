@@ -36,7 +36,7 @@ if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $TaskName
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 }
-Get-Process -Name epson480, gswin64c -ErrorAction SilentlyContinue |
+Get-Process -Name epson480, epson480w, gswin64c -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "$ProgramFolder\*" } |
     Stop-Process -Force
 

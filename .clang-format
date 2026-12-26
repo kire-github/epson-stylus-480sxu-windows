@@ -7,3 +7,4 @@ AlignEscapedNewlines: Left
 AllowShortFunctionsOnASingleLine: None
 SeparateDefinitionBlocks: Always
 IncludeBlocks: Preserve
+BreakStringLiterals: false

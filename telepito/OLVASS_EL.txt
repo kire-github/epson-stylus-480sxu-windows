@@ -8,30 +8,24 @@ TELEPÍTÉS
    További információ > Futtatás mindenképpen. A program nincs aláírva.
 4. Nyomtass az "Epson Stylus COLOR 480SXU" nevű nyomtatóra bármelyik programból.
 
-KARBANTARTÁS
-A nyomtatón nincs gomb, ezért ezek itt érhetők el:
+AZ EPSON 480 ABLAK
+A nyomtatón nincs gomb, ezért minden ebben az ablakban érhető el:
 Start menü > Epson 480 karbantartás
-  1  Állapot és tintaszint
-  2  Fúvókateszt
-  3  Fejtisztítás
-  4  Patroncsere (csak új patronnal kezdd el, és kövesd az utasításokat)
+  - Kész-e a nyomtató, és mennyi tinta van még
+  - Fúvókateszt nyomtatása: ha a minta hézagos, az ablak fejtisztítást ajánl
+  - Fejtisztítás: egy kevés tintát fogyaszt
+  - Patroncsere: csak új patronnal, az ablak mutatja a lépéseket
+  - Minőség: a gyors vázlattól a lassú fényképig, minden programban
 
 HA NEM NYOMTAT
 - Üres vagy hiányzó patronnal a nyomtató egyáltalán nem nyomtat, a másik
-  színnel sem. A tintaszintet a karbantartás 1-es pontja mutatja.
+  színnel sem. A tintaszintet az Epson 480 ablak mutatja.
 - Húzd ki a nyomtató tápkábelét, 10 másodperc múlva dugd vissza, és várj fél
   percet. Amíg nincs áram alatt, a munka a Windows nyomtatási sorában várakozik.
 - Nézd meg a naplót: C:\ProgramData\Epson480\naplo.txt
   "printer ready"    = a program látja a nyomtatót
   "sent to printer"  = az oldal elment a nyomtatónak
 - Az A4-nél nagyobb oldalakat a program A4-re kicsinyíti.
-
-JOBB VAGY GYORSABB MINŐSÉG
-Windows 7: Feladatütemező > Epson480 > Tulajdonságok > Műveletek > Szerkesztés,
-  és az argumentumok végére írd oda: Quality=Photo   Utána indítsd újra a gépet.
-Windows 10 és 11: rendszergazdai PowerShellben (Photo helyett lehet Draft, Standard vagy High):
-  $a = New-ScheduledTaskAction -Execute "$env:ProgramFiles\Epson480\epson480.exe" -Argument 'serve C:\ProgramData\Epson480\naplo.txt Quality=Photo'
-  Set-ScheduledTask Epson480 -Action $a; Stop-ScheduledTask Epson480; Start-ScheduledTask Epson480
 
 ELTÁVOLÍTÁS
 Kattints duplán az Eltavolitas.cmd fájlra.

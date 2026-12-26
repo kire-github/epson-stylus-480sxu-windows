@@ -4,6 +4,8 @@
  * Windows prints with its own PostScript driver to 127.0.0.1. From there:
  * service.c -> render.c (Ghostscript, Gutenprint) -> usb.c -> printer.
  *
+ * The maintenance window is a program of its own; see window.c.
+ *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 #include <windows.h>
@@ -12,12 +14,10 @@
 #include <string.h>
 
 #include "log.h"
-#include "maintenance.h"
 #include "render.h"
 #include "service.h"
 
-static const char USAGE[] = "epson480                                        maintenance menu\n"
-                            "epson480 convert IN.ps OUT.prn [Name=Value...]  convert one file\n"
+static const char USAGE[] = "epson480 convert IN.ps OUT.prn [Name=Value...]  convert one file\n"
                             "epson480 serve LOGFILE [Name=Value...]          run the print service\n";
 
 static void get_program_folder(char *folder, DWORD size)
@@ -59,11 +59,6 @@ static void run_service(const char *program_folder, int argument_count, char **a
 int main(int argc, char **argv)
 {
     char program_folder[MAX_PATH];
-
-    if (argc < 2) {
-        maintenance_menu();
-        return 0;
-    }
 
     get_program_folder(program_folder, sizeof(program_folder));
 

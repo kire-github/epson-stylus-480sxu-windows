@@ -21,6 +21,9 @@
 /* Held by whoever uses the printer: the service for a page, or the maintenance menu for a command. */
 #define PRINTER_MUTEX "Global\\Epson480Printer"
 
+/* Exists for as long as the printer accepts no data in the middle of a page. */
+#define STUCK_MUTEX "Global\\Epson480Stuck"
+
 /* Access for everyone, because the service and the user have different accounts. */
 #define ACCESS_FOR_EVERYONE "D:(A;;GA;;;WD)"
 
@@ -218,6 +221,19 @@ bool usb_send(const void *data, DWORD size)
     return sent;
 }
 
+/* Creates a mutex that the service and the user can both see, although they have different accounts. */
+static HANDLE create_shared_mutex(const char *name)
+{
+    SECURITY_ATTRIBUTES attributes = {.nLength = sizeof(attributes)};
+
+    ConvertStringSecurityDescriptorToSecurityDescriptorA(ACCESS_FOR_EVERYONE, SDDL_REVISION_1,
+                                                         &attributes.lpSecurityDescriptor, NULL);
+    HANDLE mutex = CreateMutexA(&attributes, FALSE, name);
+    LocalFree(attributes.lpSecurityDescriptor);
+
+    return mutex;
+}
+
 /*
  * Writes without a time limit, because a printer without paper or ink accepts nothing until that is solved.
  * The transfer is never cancelled and repeated: that could lose or repeat a piece of the page.
@@ -226,6 +242,7 @@ static bool write_patiently(HANDLE printer, const char *data, DWORD size)
 {
     while (size > 0) {
         OVERLAPPED transfer = {.hEvent = CreateEvent(NULL, TRUE, FALSE, NULL)};
+        HANDLE stuck = NULL;
 
         if (!transfer_started(WriteFile(printer, data, size, NULL, &transfer), &transfer)) {
             return false;
@@ -233,9 +250,14 @@ static bool write_patiently(HANDLE printer, const char *data, DWORD size)
 
         if (WaitForSingleObject(transfer.hEvent, PATIENCE_MS) == WAIT_TIMEOUT) {
             log_message("the printer accepts no data (empty cartridge, no paper?), waiting");
+            stuck = create_shared_mutex(STUCK_MUTEX);
         }
 
         int written = finish_transfer(printer, &transfer, INFINITE);
+
+        if (stuck) {
+            CloseHandle(stuck);
+        }
 
         if (written < 0) {
             return false;
@@ -298,23 +320,11 @@ bool usb_send_file(const char *path)
     return sent;
 }
 
-static HANDLE create_printer_mutex(void)
-{
-    SECURITY_ATTRIBUTES attributes = {.nLength = sizeof(attributes)};
-
-    ConvertStringSecurityDescriptorToSecurityDescriptorA(ACCESS_FOR_EVERYONE, SDDL_REVISION_1,
-                                                         &attributes.lpSecurityDescriptor, NULL);
-    HANDLE mutex = CreateMutexA(&attributes, FALSE, PRINTER_MUTEX);
-    LocalFree(attributes.lpSecurityDescriptor);
-
-    return mutex;
-}
-
 /* A turn also starts when the previous owner crashed, which Windows reports as an abandoned mutex. */
 bool usb_take_turn(DWORD timeout_ms)
 {
     if (!printer_mutex) {
-        printer_mutex = create_printer_mutex();
+        printer_mutex = create_shared_mutex(PRINTER_MUTEX);
     }
 
     DWORD result = WaitForSingleObject(printer_mutex, timeout_ms);
@@ -325,4 +335,15 @@ bool usb_take_turn(DWORD timeout_ms)
 void usb_end_turn(void)
 {
     ReleaseMutex(printer_mutex);
+}
+
+bool usb_is_stuck(void)
+{
+    HANDLE stuck = OpenMutexA(SYNCHRONIZE, FALSE, STUCK_MUTEX);
+
+    if (stuck) {
+        CloseHandle(stuck);
+    }
+
+    return stuck != NULL;
 }

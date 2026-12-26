@@ -70,21 +70,30 @@ prepare_english() {
     cp -r "${HUNGARIAN_DIR}" "${ENGLISH_DIR}"
     rm "${ENGLISH_DIR}/telepito/OLVASS_EL.txt"
 
-    perl /project/scripts/translate.pl /project/english/translations.txt "${ENGLISH_DIR}"/*/*
+    perl /project/scripts/translate.pl /project/english/translations.txt "${ENGLISH_DIR}"/src/*.[chr]* "${ENGLISH_DIR}"/telepito/*
     cp /project/english/README.txt "${ENGLISH_DIR}/telepito/"
 }
 
-# The menu text is stored in code page 852 (Hungarian); see maintenance.c.
-build_program() {
+# The print service, epson480.exe, and the maintenance window, epson480w.exe.
+build_programs() {
     local source_dir="$1"
     local program_dir="$2"
+    local options=(-O2 -s -static -Wall -Wextra -Werror)
 
-    "${TARGET}-gcc" -O2 -s -static -Wall -Wextra -Werror -fexec-charset=CP852 \
-        -I"${GUTENPRINT_DIR}/include" \
-        "${source_dir}"/*.c \
+    cd "${source_dir}"
+
+    "${TARGET}-gcc" "${options[@]}" -I"${GUTENPRINT_DIR}/include" \
+        main.c service.c render.c ghostscript.c settings.c usb.c log.c \
         "${GUTENPRINT_DIR}/src/main/.libs/libgutenprint.a" \
         -lws2_32 -lsetupapi \
         -o "${program_dir}/epson480.exe"
+
+    "${TARGET}-windres" window.rc /tmp/window.o
+    "${TARGET}-gcc" "${options[@]}" -mwindows -DUNICODE -D_UNICODE \
+        window.c question.c tanks.c layout.c maintenance.c cartridge.c status.c d4.c settings.c usb.c log.c \
+        /tmp/window.o \
+        -lsetupapi -lcomctl32 -lwinspool \
+        -o "${program_dir}/epson480w.exe"
 }
 
 # The printer descriptions that Gutenprint reads at run time.
@@ -148,7 +157,7 @@ build_package() {
     rm -rf "${package_dir}"
     mkdir -p "${package_dir}/program"
 
-    build_program "${prepared_dir}/src" "${package_dir}/program"
+    build_programs "${prepared_dir}/src" "${package_dir}/program"
     copy_printer_data "${package_dir}/program/xml"
     add_ghostscript "${package_dir}"
     add_installer "${prepared_dir}/telepito" "${package_dir}"

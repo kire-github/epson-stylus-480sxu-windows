@@ -36,7 +36,7 @@ for ($attempt = 1; $attempt -le $MaxPortAttempts; $attempt++) {
 
 cmd /c "schtasks /end /tn $TaskName >nul 2>&1"
 cmd /c "schtasks /delete /tn $TaskName /f >nul 2>&1"
-cmd /c 'taskkill /f /im epson480.exe >nul 2>&1'
+cmd /c 'taskkill /f /im epson480.exe /im epson480w.exe >nul 2>&1'
 
 # The files stay locked for a moment.
 Start-Sleep -Seconds 1

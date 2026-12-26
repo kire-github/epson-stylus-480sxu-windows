@@ -31,7 +31,10 @@ bool usb_send_file(const char *path);
 /* Waits until no other process uses the printer. Returns false if that takes too long. */
 bool usb_take_turn(DWORD timeout_ms);
 
-/* Lets other processes use the printer again. */
+/* Lets other processes use the printer again. Must be called by the same thread. */
 void usb_end_turn(void);
+
+/* Tells whether a page is waiting because the printer accepts no data. */
+bool usb_is_stuck(void);
 
 #endif

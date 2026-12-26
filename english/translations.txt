@@ -36,55 +36,83 @@ Nyomtató hozzáadása... => Adding the printer...
 Kész. A nyomtató neve: => Done. The printer is called:
 Tintaszint, fejtisztítás, patroncsere: Start menü > => Ink levels, head cleaning, cartridge exchange: Start menu >
 
-# Maintenance menu
-Állapot és tintaszint => Status and ink levels
-Fúvókateszt (tegyél be papírt) => Nozzle check (load paper first)
-Fejtisztítás (tintát fogyaszt) => Head cleaning (uses ink)
-Patroncsere => Cartridge exchange
-Kilépés => Exit
-Választás: => Choice:
-Elküldve. Ha a mintában hézag van, jöhet a fejtisztítás. => Sent. If the pattern has gaps, clean the heads.
-Elküldve. Várj, amíg a nyomtató elhallgat, aztán fúvókateszt. => Sent. Wait until the printer is quiet, then print a nozzle check.
-Küldés (legfeljebb egy perc)... => Sending (one minute at most)...
-A nyomtató nem fogad adatot. Csatlakoztatva van? Nem üres egy patron? => The printer does not accept data. Is it connected? Is a cartridge empty?
-Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron. => A page is still waiting for the printer. If it is not printing, a cartridge may be empty.
-Kapcsolódás a nyomtatóhoz (legfeljebb egy perc)... => Connecting to the printer (one minute at most)...
-A nyomtató nem válaszol. => The printer does not answer.
-Húzd ki a tápkábelét, 10 másodperc múlva dugd vissza, és próbáld újra. => Unplug its power cord, plug it back in after 10 seconds and try again.
+# Window: state of the printer
+Nyomtatásra kész => Ready to print
+A nyomtató hibát jelez => The printer reports an error
+A nyomtató állapota ismeretlen => The state of the printer is unknown
+A nyomtató dolgozik => The printer is busy
+Epson Stylus COLOR 480SXU, USB-n csatlakoztatva => Epson Stylus COLOR 480SXU, connected by USB
+Kifogyott egy tintapatron => A cartridge is empty
+Nincs papír a nyomtatóban => There is no paper in the printer
+Elakadt a papír a nyomtatóban => Paper is stuck in the printer
+Üres patronnal a nyomtató a másik színnel sem nyomtat. Cseréld ki a Patroncsere gombbal. => With an empty cartridge the printer does not print at all. Use Replace cartridge.
+Nézd meg a papírt és a patronokat, majd kattints a Frissítés gombra. => Check the paper and the cartridges, then click Refresh.
+A nyomtató nem található => Printer not found
+Nézd meg a nyomtató tápkábelét és USB-kábelét. => Check the power cord and the USB cable of the printer.
+Várakozó munkák: %d. Ezek maguktól kinyomtatódnak. => Waiting jobs: %d. They will print by themselves.
+Nyomtatás... => Printing...
+A gombok újra használhatók lesznek, amint az oldal elkészült. => The buttons work again as soon as the page is done.
+Az oldal a nyomtatóra vár => A page is waiting for the printer
+A nyomtató nem fogad adatot. Van benne papír? Nem üres egy patron? => The printer accepts no data. Does it have paper? Is a cartridge empty?
+Egyetlen üres patronnal sem nyomtat, a másik színnel sem. => One empty cartridge is enough to stop all printing.
 
-# Printer status
-"Fekete" => "Black"
-"Cián" => "Cyan"
-"Bíbor" => "Magenta"
-"Sárga" => "Yellow"
-"Tinta" => "Ink"
-A nyomtató készen áll. => The printer is ready.
-Kifogyott egy tintapatron. Cseréld ki a 4-es menüponttal. => A cartridge is empty. Replace it with option 4.
-Nincs papír a nyomtatóban. => There is no paper in the printer.
-Elakadt a papír a nyomtatóban. => Paper is stuck in the printer.
-A nyomtató hibát jelez (papír, patron?). => The printer reports an error (paper, cartridge?).
-A nyomtató nem adott állapotot. => The printer did not report its status.
-A nyomtató dolgozik. => The printer is busy.
+# Window: buttons and choices
+&Fúvókateszt nyomtatása => Print &nozzle check
+Fej&tisztítás => &Clean print heads
+&Patroncsere... => Replace cart&ridge...
+F&rissítés => Re&fresh
+&Napló => Open &log
+&Minőség => &Quality
+Vázlat (gyors) => Draft (fast)
+Normál => Standard
+L"Jó" => L"Good"
+Fénykép (lassú) => Photo (slow)
+Fekete => Black
+Színes => Colour
 
-# Cartridge exchange
-(i/n): => (y/n):
-'i' => 'y'
-'I' => 'Y'
-Melyik patront cseréled? Csak új patronnal kezdj bele. => Which cartridge are you replacing? Only start this if you have a new one.
-  1  Fekete =>   1  Black
-  2  Színes =>   2  Colour
-  0  Mégsem =>   0  Cancel
-Nem tudok beszélni a nyomtatóval. => Cannot talk to the printer.
-A nyomtató most nem engedi a patroncserét (talán még dolgozik). => The printer does not allow a cartridge exchange now (it may still be busy).
-A patrontartó a cserehelyre mozog, várj... => The cartridge holder is moving to the exchange position, please wait...
+# Window: progress and results
+Tintaszint lekérdezése... => Reading the ink levels...
+Ez legfeljebb egy percig tart. => This takes a minute at most.
+Fúvókateszt küldése... => Sending the nozzle check...
+Tegyél papírt a nyomtatóba. => Load paper into the printer.
+Fejtisztítás indítása... => Starting the head cleaning...
+Ne húzd ki a nyomtatót. => Do not unplug the printer.
+A fejtisztítás elindult. Várj, amíg a nyomtató elhallgat, aztán nyomtass új fúvókatesztet. => Head cleaning has started. Wait until the printer is quiet, then print another nozzle check.
+A nyomtató nem válaszol. Húzd ki a tápkábelét, 10 másodperc múlva dugd vissza, => The printer does not answer. Unplug its power cord, plug it back in after 10 seconds,
+majd kattints a Frissítés gombra. => then click Refresh.
+A nyomtató nem fogad adatot. Nem üres egy patron? Ha nem, húzd ki 10 másodpercre a tápkábelét. => The printer accepts no data. Is a cartridge empty? If not, unplug its power cord for 10 seconds.
+Most éppen egy oldal nyomtatódik. Próbáld újra, ha kész. => A page is being printed right now. Try again when it is done.
+Az új minőség a következő nyomtatástól érvényes, minden programban. => The new quality applies from the next print, in every program.
+A minőséget nem sikerült menteni. => Could not save the quality.
+A naplót nem sikerült megnyitni. => Could not open the log.
+
+# Window: nozzle check question
+Hézagos a minta? => Does the pattern have gaps?
+Várd meg, amíg kijön a lap, és nézd meg a mintát. Minden vonalnak megszakítás nélkülinek kell lennie. => Wait for the page to come out and look at the pattern. Every line should be unbroken.
+Igen, fejtisztítás => Yes, clean the heads
+Nem, jó => No, looks good
+Hézagos => Has gaps
+
+# Window: cartridge exchange
+Melyik patront cseréled? => Which cartridge are you replacing?
+Csak új patronnal kezdj bele, mert a nyomtató ezt a patront tele patronnak számolja majd. => Only start this with a new cartridge, because the printer will count it as full.
+Ha mindkettőt cseréled, csináld egymás után. => To replace both, do one after the other.
+Mégse => Cancel
+A patrontartó a cserehelyre mozog... => Moving the cartridge holder...
+Ez legfeljebb két percig tart. Még ne nyúlj a patronhoz. => This takes two minutes at most. Do not touch the cartridge yet.
+Most cseréld ki a patront => Swap the cartridge now
+Patroncsere" => Cartridge exchange"
+A nyomtató az új patronra vár. => The printer is waiting for the new cartridge.
+•  Nyisd fel a patron rögzítőjét, és vedd ki a régit. => -  Open the clamp of the cartridge and take out the old one.
+•  Húzd le a SÁRGA szalagot az új patron tetejéről. => -  Pull the YELLOW tape off the top of the new cartridge.
+•  Az alján lévő átlátszó fóliát hagyd rajta. => -  Leave the clear seal on its underside in place.
+•  Tedd be az újat, és nyomd le teljesen a rögzítőt. => -  Insert the new one and press the clamp down completely.
+Kicseréltem => I have replaced it
+Tintafeltöltés... => Filling the ink...
+NE húzd ki a nyomtatót. Ez néhány percig tart. => Do NOT unplug the printer. This takes a few minutes.
+A patroncsere kész. => The cartridge exchange is done.
+Patroncsere megszakítása... => Cancelling the exchange...
+A patrontartó visszamegy a helyére. => The cartridge holder is moving back.
+A nyomtató most nem engedi a patroncserét. Lehet, hogy még dolgozik. => The printer does not allow a cartridge exchange now. It may still be busy.
 A patrontartó nem jelezte, hogy a helyén van. Ne erőltesd kézzel! => The cartridge holder did not report that it is in position. Do not force it by hand!
-Most cseréld ki a patront: => Now replace the cartridge:
-Nyisd fel a patron rögzítőjét, és vedd ki a régit. => Open the clamp of the cartridge and take out the old one.
-Húzd le a SÁRGA szalagot az új patron tetejéről. => Pull the YELLOW tape off the top of the new cartridge.
-Az alján lévő átlátszó fóliát hagyd rajta. => Leave the clear seal on its underside in place.
-Tedd be az újat, és nyomd le teljesen a rögzítőt. => Insert the new one and press the clamp down completely.
-Kicserélted? => Have you replaced it?
-Tintafeltöltés, néhány perc. NE húzd ki a nyomtatót... => Filling the ink system, a few minutes. Do NOT unplug the printer...
-A nyomtató nem igazolta vissza a feltöltést. => The printer did not confirm the filling.
-"Kész." => "Done."
-A nyomtató még dolgozik; ne húzd ki, amíg el nem hallgat. => The printer is still busy; do not unplug it until it is quiet.
+A nyomtató még tölti a tintát. Ne húzd ki, amíg el nem hallgat. => The printer is still filling the ink. Do not unplug it until it is quiet.

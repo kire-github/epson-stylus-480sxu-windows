@@ -6,19 +6,23 @@
 
 #include "d4.h"
 
+#define INK_COUNT 4
+#define INK_UNKNOWN (-1)
+
 enum { STATE_UNKNOWN = -1, STATE_ERROR = 0, STATE_READY = 4 };
 
 enum { ERROR_UNKNOWN = -1, ERROR_PAPER_JAM = 4, ERROR_INK_OUT = 5, ERROR_PAPER_OUT = 6 };
 
+/* The ink levels are percentages of black, cyan, magenta and yellow, or INK_UNKNOWN. */
 typedef struct {
     int state;
     int error;
-} status_t;
+    int ink[INK_COUNT];
+} printer_status_t;
 
-/* Asks the printer for its status, and prints the ink levels if wanted. */
-status_t status_read(d4_t *d4, bool show_ink);
+extern const printer_status_t STATUS_UNKNOWN;
 
-/* Puts a status into words. */
-const char *status_describe(status_t status);
+/* Returns whether the printer answered. */
+bool status_read(d4_t *d4, printer_status_t *status);
 
 #endif

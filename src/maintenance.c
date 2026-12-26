@@ -2,22 +2,10 @@
 
 #include <windows.h>
 
-#include <stdbool.h>
-#include <stdio.h>
-#include <string.h>
-
-#include "cartridge.h"
-#include "console.h"
 #include "d4.h"
-#include "log.h"
-#include "status.h"
 #include "usb.h"
-#include "version.h"
 
-/* Hungarian console text. The build stores it in this code page, as Windows 7 consoles lack UTF-8. */
-#define HUNGARIAN_CODE_PAGE 852
-#define TURN_TIMEOUT_MS 2000
-#define LOG_NAME "epson480-karbantartas.txt"
+#define TURN_TIMEOUT_MS 3000
 
 /* Epson "remote" commands: two letters, a little-endian length and the arguments. */
 #define REMOTE_START "\033@\033(R\010\0\0REMOTE1"
@@ -33,100 +21,89 @@ static const char CLEAN_HEADS_JOB[] = D4_LEAVE_PACKET_MODE REMOTE_START CLEAN_HE
 static const char NOZZLE_CHECK_JOB[] =
     D4_LEAVE_PACKET_MODE REMOTE_START PRINT_VERSION PRINT_NOZZLE_CHECK REMOTE_END EJECT_PAGE;
 
-static void open_log(void)
-{
-    char path[MAX_PATH + sizeof(LOG_NAME)];
+/* An exchange keeps its conversation and its turn while the user swaps the cartridge. */
+static d4_t exchange;
 
-    GetTempPathA(MAX_PATH, path);
-    strcat(path, LOG_NAME);
-    log_open(path);
-    log_message("maintenance menu, version " VERSION);
-}
-
-static void show_status(void)
+outcome_t maintenance_read_status(printer_status_t *status)
 {
     d4_t d4;
+    bool answered = false;
 
-    puts("Kapcsolódás a nyomtatóhoz (legfeljebb egy perc)...");
+    *status = STATUS_UNKNOWN;
 
-    if (!d4_open(&d4)) {
-        puts("A nyomtató nem válaszol.");
-        puts(CONSOLE_RESTART_PRINTER);
-        return;
+    if (!usb_take_turn(TURN_TIMEOUT_MS)) {
+        return OUTCOME_PAGE_WAITING;
     }
 
-    status_t status = status_read(&d4, true);
-    d4_close(&d4);
-    puts(status_describe(status));
-}
-
-static void send_job(const char *job, size_t size, const char *success_text)
-{
-    puts("Küldés (legfeljebb egy perc)...");
-
-    bool sent = usb_send(job, (DWORD)size);
-
-    if (sent) {
-        puts(success_text);
-    } else {
-        puts("A nyomtató nem fogad adatot. Csatlakoztatva van? Nem üres egy patron?");
-        puts(CONSOLE_RESTART_PRINTER);
+    if (d4_open(&d4)) {
+        answered = status_read(&d4, status);
+        d4_close(&d4);
     }
+
+    usb_end_turn();
+
+    return answered ? OUTCOME_DONE : OUTCOME_NO_ANSWER;
 }
 
-/* Shows the choices and returns the one the user made. */
-static char ask_choice(void)
+static outcome_t send_job(const char *job, DWORD size)
 {
-    puts("\nEpson Stylus COLOR 480SXU - karbantartás (" VERSION ")\n"
-         "  1  Állapot és tintaszint\n"
-         "  2  Fúvókateszt (tegyél be papírt)\n"
-         "  3  Fejtisztítás (tintát fogyaszt)\n"
-         "  4  Patroncsere\n"
-         "  0  Kilépés");
 
-    return console_ask("Választás:");
-}
-
-static void run_choice(char choice)
-{
-    switch (choice) {
-    case '1':
-        show_status();
-        break;
-    case '2':
-        send_job(NOZZLE_CHECK_JOB, sizeof(NOZZLE_CHECK_JOB) - 1,
-                 "Elküldve. Ha a mintában hézag van, jöhet a fejtisztítás.");
-        break;
-    case '3':
-        send_job(CLEAN_HEADS_JOB, sizeof(CLEAN_HEADS_JOB) - 1,
-                 "Elküldve. Várj, amíg a nyomtató elhallgat, aztán fúvókateszt.");
-        break;
-    case '4':
-        cartridge_exchange();
-        break;
+    if (!usb_take_turn(TURN_TIMEOUT_MS)) {
+        return OUTCOME_PAGE_WAITING;
     }
+
+    bool sent = usb_send(job, size);
+    usb_end_turn();
+
+    return sent ? OUTCOME_DONE : OUTCOME_NOT_ACCEPTED;
 }
 
-/* Every choice waits for its turn, because a command in the middle of a page would spoil the page. */
-void maintenance_menu(void)
+outcome_t maintenance_print_nozzle_check(void)
 {
-    SetConsoleOutputCP(HUNGARIAN_CODE_PAGE);
-    open_log();
+    return send_job(NOZZLE_CHECK_JOB, sizeof(NOZZLE_CHECK_JOB) - 1);
+}
 
-    for (;;) {
-        char choice = ask_choice();
+outcome_t maintenance_clean_heads(void)
+{
+    return send_job(CLEAN_HEADS_JOB, sizeof(CLEAN_HEADS_JOB) - 1);
+}
 
-        if (choice == '0' || choice == END_OF_INPUT) {
-            return;
-        }
+outcome_t maintenance_begin_exchange(cartridge_t cartridge)
+{
+    static const outcome_t OUTCOMES[] = {
+        [CARTRIDGE_IN_PLACE] = OUTCOME_DONE,
+        [CARTRIDGE_NO_ANSWER] = OUTCOME_NO_ANSWER,
+        [CARTRIDGE_REFUSED] = OUTCOME_REFUSED,
+        [CARTRIDGE_STUCK] = OUTCOME_HOLDER_STUCK,
+    };
 
-        if (!usb_take_turn(TURN_TIMEOUT_MS)) {
-            puts("Egy oldal még a nyomtatóra vár. Ha nem nyomtat, üres lehet egy patron.");
-            puts(CONSOLE_RESTART_PRINTER);
-            continue;
-        }
+    if (!usb_take_turn(TURN_TIMEOUT_MS)) {
+        return OUTCOME_PAGE_WAITING;
+    }
 
-        run_choice(choice);
+    cartridge_result_t result = cartridge_begin(&exchange, cartridge);
+
+    if (result != CARTRIDGE_IN_PLACE) {
         usb_end_turn();
     }
+
+    return OUTCOMES[result];
+}
+
+outcome_t maintenance_finish_exchange(printer_status_t *status)
+{
+    bool filled = cartridge_fill(&exchange, status);
+
+    cartridge_end(&exchange);
+    usb_end_turn();
+
+    return filled ? OUTCOME_DONE : OUTCOME_STILL_FILLING;
+}
+
+outcome_t maintenance_cancel_exchange(void)
+{
+    cartridge_end(&exchange);
+    usb_end_turn();
+
+    return OUTCOME_DONE;
 }

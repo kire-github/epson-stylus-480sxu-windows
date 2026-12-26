@@ -17,6 +17,8 @@ $TaskName = 'Epson480'
 $PortName = 'EPSON480'
 $PortNumber = 9148
 $LocalServiceSid = 'S-1-5-19'
+$UsersSid = 'S-1-5-32-545'
+$QualityFile = "$DataFolder\quality.txt"
 
 function Assert-SupportedSystem {
     $isWindows10 = [Environment]::OSVersion.Version.Major -ge 10
@@ -30,6 +32,9 @@ function Copy-ProgramFile {
     Copy-Item -Path "$PSScriptRoot\program\*" -Destination $ProgramFolder -Recurse -Force
     Get-ChildItem -Path $ProgramFolder -Recurse -File | Unblock-File
     icacls $DataFolder /grant "*${LocalServiceSid}:(OI)(CI)M" | Out-Null
+
+    New-Item -ItemType File -Path $QualityFile -Force | Out-Null
+    icacls $QualityFile /grant "*${UsersSid}:M" | Out-Null
 }
 
 # Ghostscript needs this runtime, and a fresh Windows does not have it.
@@ -104,7 +109,7 @@ function Add-EpsonPrinter {
 
 function Add-MaintenanceShortcut {
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($ShortcutPath)
-    $shortcut.TargetPath = "$ProgramFolder\epson480.exe"
+    $shortcut.TargetPath = "$ProgramFolder\epson480w.exe"
     $shortcut.Save()
 }
 

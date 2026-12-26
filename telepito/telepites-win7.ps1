@@ -21,6 +21,8 @@ $PortName = 'EPSON480'
 $PortNumber = 9148
 $DriverName = 'MS Publisher Color Printer'
 $LocalServiceSid = 'S-1-5-19'
+$UsersSid = 'S-1-5-32-545'
+$QualityFile = "$DataFolder\quality.txt"
 $ServicePack1Build = 7601
 $RestartRequired = 3010
 
@@ -36,11 +38,14 @@ function Copy-ProgramFile {
     New-Item -ItemType Directory -Path $ProgramFolder, $DataFolder -Force | Out-Null
     Copy-Item -Path "$PackageFolder\program\*" -Destination $ProgramFolder -Recurse -Force
 
-    foreach ($file in 'epson480.exe', 'gswin64c.exe', 'gsdll64.dll') {
+    foreach ($file in 'epson480.exe', 'epson480w.exe', 'gswin64c.exe', 'gsdll64.dll') {
         cmd /c "echo.>`"$ProgramFolder\${file}:Zone.Identifier`""
     }
 
     icacls $DataFolder /grant "*${LocalServiceSid}:(OI)(CI)M" | Out-Null
+
+    New-Item -ItemType File -Path $QualityFile -Force | Out-Null
+    icacls $QualityFile /grant "*${UsersSid}:M" | Out-Null
 }
 
 # Ghostscript needs this runtime. Returns the exit code of its installer.
@@ -151,7 +156,7 @@ function Add-EpsonPrinter {
 
 function Add-MaintenanceShortcut {
     $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($ShortcutPath)
-    $shortcut.TargetPath = "$ProgramFolder\epson480.exe"
+    $shortcut.TargetPath = "$ProgramFolder\epson480w.exe"
     $shortcut.Save()
 }
 

@@ -5,8 +5,10 @@
 #include <windows.h>
 
 #include <stdio.h>
+#include <string.h>
 
 #include "log.h"
+#include "settings.h"
 #include "usb.h"
 #include "version.h"
 
@@ -17,6 +19,8 @@
 #define RECEIVE_CHUNK_SIZE 65536
 #define DEVICE_PATH_SIZE 1024
 #define TEMP_FILE_SIZE (MAX_PATH + 32)
+#define QUALITY_SETTING_SIZE 32
+#define MAX_SETTINGS 32
 
 typedef enum { JOB_COMPLETE, JOB_INCOMPLETE, JOB_EMPTY } job_t;
 
@@ -130,6 +134,21 @@ static job_t receive_job(SOCKET connection, const char *path)
     return stored && size == 0 ? JOB_COMPLETE : JOB_INCOMPLETE;
 }
 
+/* Converts a job in the quality chosen in the window. Settings from the command line win. */
+static bool convert_job(const render_job_t *job)
+{
+    char quality[QUALITY_SETTING_SIZE];
+    char *values[MAX_SETTINGS] = {quality};
+    render_job_t complete_job = *job;
+    int count = min(job->settings.count, MAX_SETTINGS - 1);
+
+    snprintf(quality, sizeof(quality), "Quality=%s", QUALITY_NAMES[settings_read_quality()]);
+    memcpy(values + 1, job->settings.values, count * sizeof(values[0]));
+    complete_job.settings = (print_settings_t){count + 1, values};
+
+    return render_postscript(&complete_job);
+}
+
 /* Converts and prints one received job. */
 static void process_job(job_t received, const render_job_t *job)
 {
@@ -141,7 +160,7 @@ static void process_job(job_t received, const render_job_t *job)
         return;
     }
 
-    if (render_postscript(job) && usb_send_file(job->output_path)) {
+    if (convert_job(job) && usb_send_file(job->output_path)) {
         log_message("sent to printer");
     }
 }

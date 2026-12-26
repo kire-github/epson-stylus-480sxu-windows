@@ -16,8 +16,8 @@ To uninstall, double-click `Uninstall.cmd` (Hungarian: `Eltavolitas.cmd`).
 
 Windows prints with its own PostScript driver to a port on the same PC. `epson480.exe` listens there as a
 background task, turns the pages into printer data with Ghostscript and Gutenprint, and sends them over USB.
-The Start menu entry "Epson 480 maintenance" ("Epson 480 karbantartás") shows the ink levels, prints a nozzle check, cleans the heads and
-guides a cartridge exchange.
+The window in the Start menu, "Epson 480 maintenance" ("Epson 480 karbantartás"), shows the ink levels, prints a
+nozzle check, cleans the heads, guides a cartridge exchange and sets the print quality.
 
 ## Test status
 
