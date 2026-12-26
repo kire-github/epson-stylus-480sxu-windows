@@ -718,6 +718,13 @@ static LRESULT CALLBACK handle_message(HWND window, UINT message, WPARAM wparam,
         return 0;
     case WM_CTLCOLORSTATIC:
         return color_text(window, (HDC)wparam, (HWND)lparam);
+    case WM_SHOWWINDOW:
+        /* Opened again while it was still finishing its work after being closed. */
+        if (wparam) {
+            app.closing = false;
+        }
+
+        return DefDlgProcW(window, message, wparam, lparam);
     case WM_TIMER:
         check_link();
         return 0;
@@ -750,7 +757,7 @@ static bool show_existing_window(void)
     ShowWindow(existing, SW_RESTORE);
     SetForegroundWindow(existing);
 
-    return true;
+    return IsWindowVisible(existing);
 }
 
 static void open_packet_log(void)

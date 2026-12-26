@@ -37,9 +37,12 @@ if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $TaskName
     Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
 }
-Get-Process -Name epson480, epson480w, gswin64c -ErrorAction SilentlyContinue |
+Get-Process -Name epson480, gswin64c -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "$ProgramFolder\*" } |
     Stop-Process -Force
+
+# A window from any folder would keep the new one from opening.
+Stop-Process -Name epson480w -Force
 
 # The files stay locked for a moment.
 Start-Sleep -Seconds 1
