@@ -52,7 +52,7 @@ Nézd meg a nyomtató tápkábelét és USB-kábelét. => Check the power cord a
 Várakozó munkák: %d. Ezek maguktól kinyomtatódnak. => Waiting jobs: %d. They will print by themselves.
 Nyomtatás... => Printing...
 A gombok újra használhatók lesznek, amint az oldal elkészült. => The buttons work again as soon as the page is done.
-Az oldal a nyomtatóra vár => A page is waiting for the printer
+A nyomtatás vár => A page is waiting for the printer
 A nyomtató nem fogad adatot. Van benne papír? Nem üres egy patron? => The printer accepts no data. Does it have paper? Is a cartridge empty?
 Egyetlen üres patronnal sem nyomtat, a másik színnel sem. => One empty cartridge is enough to stop all printing.
 
@@ -94,13 +94,13 @@ Nem, jó => No, looks good
 Hézagos => Has gaps
 
 # Window: cartridge exchange
-Melyik patront cseréled? => Which cartridge are you replacing?
+Melyik patront cseréli? => Which cartridge are you replacing?
 Csak új patronnal kezdj bele, mert a nyomtató ezt a patront tele patronnak számolja majd. => Only start this with a new cartridge, because the printer will count it as full.
 Ha mindkettőt cseréled, csináld egymás után. => To replace both, do one after the other.
 Mégse => Cancel
 A patrontartó a cserehelyre mozog... => Moving the cartridge holder...
 Ez legfeljebb két percig tart. Még ne nyúlj a patronhoz. => This takes two minutes at most. Do not touch the cartridge yet.
-Most cseréld ki a patront => Swap the cartridge now
+Cseréld ki a patront => Swap the cartridge now
 Patroncsere" => Cartridge exchange"
 A nyomtató az új patronra vár. => The printer is waiting for the new cartridge.
 •  Nyisd fel a patron rögzítőjét, és vedd ki a régit. => -  Open the clamp of the cartridge and take out the old one.
@@ -110,7 +110,7 @@ A nyomtató az új patronra vár. => The printer is waiting for the new cartridg
 Kicseréltem => I have replaced it
 Tintafeltöltés... => Filling the ink...
 NE húzd ki a nyomtatót. Ez néhány percig tart. => Do NOT unplug the printer. This takes a few minutes.
-A patroncsere kész. => The cartridge exchange is done.
+Patroncsere kész. => The cartridge exchange is done.
 Patroncsere megszakítása... => Cancelling the exchange...
 A patrontartó visszamegy a helyére. => The cartridge holder is moving back.
 A nyomtató most nem engedi a patroncserét. Lehet, hogy még dolgozik. => The printer does not allow a cartridge exchange now. It may still be busy.

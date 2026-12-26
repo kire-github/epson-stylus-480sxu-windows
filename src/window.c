@@ -220,7 +220,7 @@ static void show_texts(void)
         set_text(ID_DETAIL, L"A gombok újra használhatók lesznek, amint az oldal elkészült.");
         break;
     case LINK_STUCK:
-        set_text(ID_HEADING, L"Az oldal a nyomtatóra vár");
+        set_text(ID_HEADING, L"A nyomtatás vár");
         set_text(ID_DETAIL, L"A nyomtató nem fogad adatot. Van benne papír? Nem üres egy patron? "
                             L"Egyetlen üres patronnal sem nyomtat, a másik színnel sem.");
         break;
@@ -382,7 +382,7 @@ static outcome_t fill_ink(void)
 static void finish_exchange(void)
 {
     show_fresh_status();
-    show_message(L"A patroncsere kész.", false);
+    show_message(L"Patroncsere kész.", false);
 }
 
 static const task_t FILL_INK = {
@@ -408,7 +408,7 @@ static const task_t WAIT_FOR_SWAP = {
 static void ask_for_swap(void)
 {
     static const question_t SWAP = {
-        .heading = L"Most cseréld ki a patront",
+        .heading = L"Cseréld ki a patront",
         .text = L"•  Nyisd fel a patron rögzítőjét, és vedd ki a régit.\n"
                 L"•  Húzd le a SÁRGA szalagot az új patron tetejéről.\n"
                 L"•  Az alján lévő átlátszó fóliát hagyd rajta.\n"
@@ -441,7 +441,7 @@ static bool is_exchanging(void)
 static void start_exchange(void)
 {
     static const question_t NEW_CARTRIDGE = {
-        .heading = L"Melyik patront cseréled?",
+        .heading = L"Melyik patront cseréli?",
         .text = L"Csak új patronnal kezdj bele, mert a nyomtató ezt a patront tele patronnak számolja majd. "
                 L"Ha mindkettőt cseréled, csináld egymás után.",
         .first = L"Fekete",
