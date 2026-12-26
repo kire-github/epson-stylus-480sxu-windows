@@ -54,7 +54,7 @@ Nyomtatás... => Printing...
 A gombok újra használhatók lesznek, amint az oldal elkészült. => The buttons work again as soon as the page is done.
 A nyomtatás vár => A page is waiting for the printer
 A nyomtató nem fogad adatot. Van benne papír? Nem üres egy patron? => The printer accepts no data. Does it have paper? Is a cartridge empty?
-Egyetlen üres patronnal sem nyomtat, a másik színnel sem. => One empty cartridge is enough to stop all printing.
+A nyomtató nem nyomtat, ha bármelyik patron üres. => One empty cartridge is enough to stop all printing.
 
 # Window: buttons and choices
 &Fúvókateszt nyomtatása => Print &nozzle check

@@ -222,7 +222,7 @@ static void show_texts(void)
     case LINK_STUCK:
         set_text(ID_HEADING, L"A nyomtatás vár");
         set_text(ID_DETAIL, L"A nyomtató nem fogad adatot. Van benne papír? Nem üres egy patron? "
-                            L"Egyetlen üres patronnal sem nyomtat, a másik színnel sem.");
+                            L"A nyomtató nem nyomtat, ha bármelyik patron üres.");
         break;
     case LINK_FREE:
         show_free_printer();
